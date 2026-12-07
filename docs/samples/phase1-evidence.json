@@ -1,0 +1,202 @@
+{
+  "format": "aauth-x402-evidence/v1",
+  "binding_note": "Purchase terms are carried in AAuth scope values (x402:offer/amount/asset/payto); this stretches what scope is for and the x402:* names are demo-only. AAuth R3 would carry them as a hash-pinned R3 document (r3_uri, r3_s256, display) with r3_s256 and r3_granted in the auth token.",
+  "created_at": "2026-12-06T15:20:13.300655Z",
+  "resource": "http://127.0.0.1:52800",
+  "person_server": "http://127.0.0.1:52799",
+  "agent_provider": "http://127.0.0.1:52799",
+  "local_identifiers": true,
+  "payment_required": {
+    "x402Version": 2,
+    "error": "Payment required",
+    "resource": {
+      "url": "http://127.0.0.1:52800/item",
+      "description": "demo item",
+      "mimeType": "application/json"
+    },
+    "accepts": [
+      {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "amount": "1000",
+        "payTo": "0x49eb0465BF175F0a88113EfB55B642fe7307F5f2",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "name": "USDC",
+          "version": "2"
+        }
+      }
+    ]
+  },
+  "offer": {
+    "scheme": "exact",
+    "network": "eip155:84532",
+    "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "amount": "1000",
+    "payTo": "0x49eb0465BF175F0a88113EfB55B642fe7307F5f2",
+    "maxTimeoutSeconds": 300,
+    "extra": {
+      "name": "USDC",
+      "version": "2"
+    }
+  },
+  "offer_s256": "bj1gkLpMWSWMjOwNab3N46cEeM5VAmRmogkQ-hFrLMM",
+  "agent_token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZWxmR0RPN2JUWEtFT1Z1WnR6U3cwSjJsWjV0RlFVUjRWaUUzZ0VEd0hDWSIsInR5cCI6ImFhLWFnZW50K2p3dCJ9.eyJkd2siOiJhYXV0aC1hZ2VudC5qc29uIiwicHMiOiJodHRwOi8vMTI3LjAuMC4xOjUyNzk5IiwiY25mIjp7Imp3ayI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6IldkV0ZLTnNqaG9LTzQ4UDNyWV9aLWdrRzljbndsQTFEaHRLdDFoS0ZZMnMiLCJhbGciOiJFZDI1NTE5In19LCJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUyNzk5Iiwic3ViIjoiYWF1dGg6YnV5ZXItMUAxMjcuMC4wLjEiLCJleHAiOjE3OTY1NzQwMTEsImlhdCI6MTc5NjU3MDQxMSwianRpIjoidDc5d3k5OWFLMzdQb0s3TXI2OXpxZyJ9.NNvdz9tAIljqTh0FNoiAF0qzRHwpq1jmha4FN1iawk1tbdv4qpYOcjoFVd8QarWdNb-G-p8ayNKLTKwJs8kfAw",
+  "resource_token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiSXBXUXlvcmZjbWZZYl9LakgzWjFJRGJNcEVxUHV2V3hmQWViQnltRU44dyIsInR5cCI6ImFhLXJlc291cmNlK2p3dCJ9.eyJkd2siOiJhYXV0aC1yZXNvdXJjZS5qc29uIiwicHMiOiJodHRwOi8vMTI3LjAuMC4xOjUyNzk5IiwicHJlc2VudGVkX2p0aSI6IkdCYllXRS1YUHNpY2dEYjVrVGUyaEEiLCJhZ2VudF9qa3QiOiJIOTM1dEt1WmVIX3h6d0gtNlhhb2JYYVNCdTRMemQyWjIyRFJOTW9ZaElZIiwic2NvcGUiOiJ4NDAyOm9mZmVyOmJqMWdrTHBNV1NXTWpPd05hYjNONDZjRWVNNVZBbVJtb2drUS1oRnJMTU0geDQwMjphbW91bnQ6MTAwMCB4NDAyOmFzc2V0OmVpcDE1NTo4NDUzMi8weDAzNkNiRDUzODQyYzU0MjY2MzRlNzkyOTU0MWVDMjMxOGYzZENGN2UgeDQwMjpwYXl0bzoweDQ5ZWIwNDY1QkYxNzVGMGE4ODExM0VmQjU1QjY0MmZlNzMwN0Y1ZjIiLCJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUyODAwIiwic3ViIjoiZklPZ1EzbmdwZmpvZnVzaGdFbTVBSXdlRTFmZmRWdjFrUFpMa05VaFVrbyIsImF1ZCI6WyJodHRwOi8vMTI3LjAuMC4xOjUyNzk5Il0sImV4cCI6MTc5NjU3MDcxMSwiaWF0IjoxNzk2NTcwNDExLCJqdGkiOiJTQlV5Qm12a1Y4czFGTUdpa1Nyb2NRIn0.QbRh97HkFXZrzpopVMzbUgBCQe-_51WrFRkijWHHo61MvmiU0bF3M08OBWIUZgFXpDVSaCpEElZeBL5LPcvbAw",
+  "auth_token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiX2JOMHR1cmN0bDZCdjhXN2MtZTM1aXZqZWhaaW9wU0wtdVVPWUZXbVZvWSIsInR5cCI6ImFhLWF1dGgrand0In0.eyJkd2siOiJhYXV0aC1wZXJzb24uanNvbiIsInBzIjoiaHR0cDovLzEyNy4wLjAuMTo1Mjc5OSIsInNjb3BlIjoieDQwMjpvZmZlcjpiajFna0xwTVdTV01qT3dOYWIzTjQ2Y0VlTTVWQW1SbW9na1EtaEZyTE1NIHg0MDI6YW1vdW50OjEwMDAgeDQwMjphc3NldDplaXAxNTU6ODQ1MzIvMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIHg0MDI6cGF5dG86MHg0OWViMDQ2NUJGMTc1RjBhODgxMTNFZkI1NUI2NDJmZTczMDdGNWYyIiwiY25mIjp7Imp3ayI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6IldkV0ZLTnNqaG9LTzQ4UDNyWV9aLWdrRzljbndsQTFEaHRLdDFoS0ZZMnMiLCJhbGciOiJFZDI1NTE5In19LCJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUyNzk5Iiwic3ViIjoiZklPZ1EzbmdwZmpvZnVzaGdFbTVBSXdlRTFmZmRWdjFrUFpMa05VaFVrbyIsImF1ZCI6WyJodHRwOi8vMTI3LjAuMC4xOjUyODAwIl0sImV4cCI6MTc5NjU3NDAxMSwiaWF0IjoxNzk2NTcwNDExLCJqdGkiOiJCYUtxTzUtSVprQ0JMdktRcFhDLVl3In0.Zhdgjo4SPdGT0y447PratEJYi9iuNv76azogsWHxPDrUcK5BSZlYjdeYVKKM0JZvsy7CrSlymIuuaIqN8Y35CA",
+  "paid_request": {
+    "method": "GET",
+    "url": "http://127.0.0.1:52800/item",
+    "header": {
+      "Payment-Signature": [
+        "eyJ4NDAyVmVyc2lvbiI6MiwicGF5bG9hZCI6eyJhdXRob3JpemF0aW9uIjp7ImZyb20iOiIweDQxN2U4MTc5MDUzMkZFMzVkODI4NWFBZDUyOTYxNjA2MUE1NDUyMjEiLCJub25jZSI6IjB4NDU5MDMyN2YyZGVmYTM3ZmFlMmQyYzNlMzg5NTU1MjEwM2Y4MDMyOGI2NjAwZTE5MWUyMTdkOTFkNjFiY2ZjYyIsInRvIjoiMHg0OWViMDQ2NUJGMTc1RjBhODgxMTNFZkI1NUI2NDJmZTczMDdGNWYyIiwidmFsaWRBZnRlciI6IjAiLCJ2YWxpZEJlZm9yZSI6IjE3OTY1NzA3MTEiLCJ2YWx1ZSI6IjEwMDAifSwic2lnbmF0dXJlIjoiMHg0YTJhMDdlNWRlYmYyMTQ1OTk0Zjk0NGIyNmRhZmJkOTQxM2VjYzBjMjg1NmQ5YjE3ZDg2MjFjYWJhYWQzMjM4NjhiMzJlMzAxNDQ2ZWY2MGYzZWUyNDcyZTVjYmYxYWUxYmNkYWJmOTVhMWFiMjA2Nzg5MGM5ODY4MWE0ZGYzYTFiIn0sImFjY2VwdGVkIjp7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NTo4NDUzMiIsImFzc2V0IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwiYW1vdW50IjoiMTAwMCIsInBheVRvIjoiMHg0OWViMDQ2NUJGMTc1RjBhODgxMTNFZkI1NUI2NDJmZTczMDdGNWYyIiwibWF4VGltZW91dFNlY29uZHMiOjMwMCwiZXh0cmEiOnsibmFtZSI6IlVTREMiLCJ2ZXJzaW9uIjoiMiJ9fSwicmVzb3VyY2UiOnsidXJsIjoiaHR0cDovLzEyNy4wLjAuMTo1MjgwMC9pdGVtIiwiZGVzY3JpcHRpb24iOiJkZW1vIGl0ZW0iLCJtaW1lVHlwZSI6ImFwcGxpY2F0aW9uL2pzb24ifX0="
+      ],
+      "Signature": [
+        "sig=:G2EUBNBYhTiCxAEKTSIW0grkxnU8QlxW8IT8dqBQIpSa+HYcQtQd62y8Zi1TeI6oJoXUdt3BSpM8tGDZT4mNDA==:"
+      ],
+      "Signature-Input": [
+        "sig=(\"@method\" \"@authority\" \"@path\" \"signature-key\");created=1796570411"
+      ],
+      "Signature-Key": [
+        "sig=jwt;jwt=\"eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiX2JOMHR1cmN0bDZCdjhXN2MtZTM1aXZqZWhaaW9wU0wtdVVPWUZXbVZvWSIsInR5cCI6ImFhLWF1dGgrand0In0.eyJkd2siOiJhYXV0aC1wZXJzb24uanNvbiIsInBzIjoiaHR0cDovLzEyNy4wLjAuMTo1Mjc5OSIsInNjb3BlIjoieDQwMjpvZmZlcjpiajFna0xwTVdTV01qT3dOYWIzTjQ2Y0VlTTVWQW1SbW9na1EtaEZyTE1NIHg0MDI6YW1vdW50OjEwMDAgeDQwMjphc3NldDplaXAxNTU6ODQ1MzIvMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIHg0MDI6cGF5dG86MHg0OWViMDQ2NUJGMTc1RjBhODgxMTNFZkI1NUI2NDJmZTczMDdGNWYyIiwiY25mIjp7Imp3ayI6eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6IldkV0ZLTnNqaG9LTzQ4UDNyWV9aLWdrRzljbndsQTFEaHRLdDFoS0ZZMnMiLCJhbGciOiJFZDI1NTE5In19LCJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUyNzk5Iiwic3ViIjoiZklPZ1EzbmdwZmpvZnVzaGdFbTVBSXdlRTFmZmRWdjFrUFpMa05VaFVrbyIsImF1ZCI6WyJodHRwOi8vMTI3LjAuMC4xOjUyODAwIl0sImV4cCI6MTc5NjU3NDAxMSwiaWF0IjoxNzk2NTcwNDExLCJqdGkiOiJCYUtxTzUtSVprQ0JMdktRcFhDLVl3In0.Zhdgjo4SPdGT0y447PratEJYi9iuNv76azogsWHxPDrUcK5BSZlYjdeYVKKM0JZvsy7CrSlymIuuaIqN8Y35CA\""
+      ]
+    },
+    "sent_at": "2026-12-06T15:20:11.826022Z"
+  },
+  "payment": {
+    "x402Version": 2,
+    "payload": {
+      "authorization": {
+        "from": "0x417e81790532FE35d8285aAd529616061A545221",
+        "nonce": "0x4590327f2defa37fae2d2c3e3895552103f80328b6600e191e217d91d61bcfcc",
+        "to": "0x49eb0465BF175F0a88113EfB55B642fe7307F5f2",
+        "validAfter": "0",
+        "validBefore": "1796570711",
+        "value": "1000"
+      },
+      "signature": "0x4a2a07e5debf2145994f944b26dafbd9413ecc0c2856d9b17d8621cabaad323868b32e301446ef60f3ee2472e5cbf1ae1bcdabf95a1ab2067890c98681a4df3a1b"
+    },
+    "accepted": {
+      "scheme": "exact",
+      "network": "eip155:84532",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "amount": "1000",
+      "payTo": "0x49eb0465BF175F0a88113EfB55B642fe7307F5f2",
+      "maxTimeoutSeconds": 300,
+      "extra": {
+        "name": "USDC",
+        "version": "2"
+      }
+    },
+    "resource": {
+      "url": "http://127.0.0.1:52800/item",
+      "description": "demo item",
+      "mimeType": "application/json"
+    }
+  },
+  "payment_response": {
+    "extensions": {
+      "offer-receipt": {
+        "info": {
+          "receipt": {
+            "format": "jws",
+            "signature": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiSXBXUXlvcmZjbWZZYl9LakgzWjFJRGJNcEVxUHV2V3hmQWViQnltRU44dyIsInR5cCI6Ing0MDItcmVjZWlwdCtqd3QifQ.eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrIjoiZWlwMTU1Ojg0NTMyIiwicmVzb3VyY2VVcmwiOiJodHRwOi8vMTI3LjAuMC4xOjUyODAwL2l0ZW0iLCJwYXllciI6IjB4NDE3ZTgxNzkwNTMyRkUzNWQ4Mjg1YUFkNTI5NjE2MDYxQTU0NTIyMSIsImlzc3VlZEF0IjoxNzk2NTcwNDEzLCJ0cmFuc2FjdGlvbiI6IjB4ZjFhYjE4ZjFiYjhkYTMxZjBiZjRjMzIwZjVlOGVmYTc4YmNmZGQ2ZTYwYjhlNGE2ZWY3OTgzNmIwY2NiYmQ1NyJ9.ZvbTsde15LLge0Y4xLUSwCjCqvIItKv7GglpJjpXk4pJ52Ug4o0Ep6JVUElh0ZNp0VIg6cMhkXLGVsatS-u-AQ"
+          }
+        }
+      }
+    },
+    "network": "eip155:84532",
+    "payer": "0x417e81790532FE35d8285aAd529616061A545221",
+    "success": true,
+    "transaction": "0xf1ab18f1bb8da31f0bf4c320f5e8efa78bcfdd6e60b8e4a6ef79836b0ccbbd57"
+  },
+  "nonce": {
+    "construction": "SHA-256(tag || 0x00 || SHA-256(auth_token) || 0x00 || offer_s256)",
+    "tag": "x402-aauth-approval-v1",
+    "nonce": "0x4590327f2defa37fae2d2c3e3895552103f80328b6600e191e217d91d61bcfcc"
+  },
+  "chain": {
+    "network": "eip155:84532",
+    "tx_hash": "0xf1ab18f1bb8da31f0bf4c320f5e8efa78bcfdd6e60b8e4a6ef79836b0ccbbd57",
+    "block_number": 68242718,
+    "block_time": 1796570412,
+    "status": 1,
+    "logs": [
+      {
+        "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "topics": [
+          "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5",
+          "0x000000000000000000000000417e81790532fe35d8285aad529616061a545221",
+          "0x4590327f2defa37fae2d2c3e3895552103f80328b6600e191e217d91d61bcfcc"
+        ],
+        "data": "0x"
+      },
+      {
+        "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "topics": [
+          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "0x000000000000000000000000417e81790532fe35d8285aad529616061a545221",
+          "0x00000000000000000000000049eb0465bf175f0a88113efb55b642fe7307f5f2"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000000000000000003e8"
+      }
+    ]
+  },
+  "keys": [
+    {
+      "issuer": "http://127.0.0.1:52800",
+      "dwk": "aauth-resource.json",
+      "jwks_uri": "http://127.0.0.1:52800/jwks",
+      "fetched_at": "2026-12-06T15:20:13.301686Z",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "OKIFt1lR2GuFg5kHsZXoqk-hBYUHrCeazVByCF7CTJM",
+            "kid": "IpWQyorfcmfYb_KjH3Z1IDbMpEqPuvWxfAebBymEN8w",
+            "alg": "Ed25519",
+            "use": "sig"
+          }
+        ]
+      }
+    },
+    {
+      "issuer": "http://127.0.0.1:52799",
+      "dwk": "aauth-person.json",
+      "jwks_uri": "http://127.0.0.1:52799/ps/jwks.json",
+      "fetched_at": "2026-12-06T15:20:13.30203Z",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "C_1tIvwVCmtxoma7zVoHDeNGf7V1H0BK_VjUsERssIk",
+            "kid": "_bN0turctl6Bv8W7c-e35ivjehZiopSL-uUOYFWmVoY",
+            "alg": "Ed25519",
+            "use": "sig"
+          }
+        ]
+      }
+    },
+    {
+      "issuer": "http://127.0.0.1:52799",
+      "dwk": "aauth-agent.json",
+      "jwks_uri": "http://127.0.0.1:52799/ap/jwks.json",
+      "fetched_at": "2026-12-06T15:20:13.302345Z",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "VFBkRM4fdSXlRYAM2jADHU6ynMumuE7yXWw7S6OXoHo",
+            "kid": "elfGDO7bTXKEOVuZtzSw0J2lZ5tFQUR4ViE3gEDwHCY",
+            "alg": "Ed25519",
+            "use": "sig"
+          }
+        ]
+      }
+    }
+  ]
+}

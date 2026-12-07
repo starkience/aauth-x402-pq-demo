@@ -1,0 +1,19 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+keys/
+
+# build
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# evidence packages produced by runs (may hold keys or addresses)
+/runs/
+
+.DS_Store

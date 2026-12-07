@@ -1,0 +1,88 @@
+{
+  "overall": "verified",
+  "results": [
+    {
+      "check": "signature: agent token (agent provider)",
+      "outcome": "verified",
+      "detail": "agent aauth:buyer-1@127.0.0.1, iss http://127.0.0.1:52773"
+    },
+    {
+      "check": "signature: resource token (seller)",
+      "outcome": "verified",
+      "detail": "iss http://127.0.0.1:52774, aud http://127.0.0.1:52773, scope \"x402:offer:bj1gkLpMWSWMjOwNab3N46cEeM5VAmRmogkQ-hFrLMM x402:amount:1000 x402:asset:eip155:84532/0x036CbD53842c5426634e7929541eC2318f3dCF7e x402:payto:0x49eb0465BF175F0a88113EfB55B642fe7307F5f2\""
+    },
+    {
+      "check": "signature: auth token = approval (person server)",
+      "outcome": "verified",
+      "detail": "iss http://127.0.0.1:52773, aud http://127.0.0.1:52774, sub l0VNJPD12YAYyUOgTcMTQg1qg1QYMEmLNm6zSvRIb6E, jti RL_HHRKretDJ1FAT4SfVdg"
+    },
+    {
+      "check": "signature: paid request (agent key in the approval's cnf)",
+      "outcome": "verified",
+      "detail": "covers @method @authority @path signature-key; PAYMENT-SIGNATURE is not covered (bound through the nonce instead)"
+    },
+    {
+      "check": "binding: offer, seller's terms, person's approval",
+      "outcome": "verified",
+      "detail": "offer_s256 bj1gkLpMWSWMjOwNab3N46cEeM5VAmRmogkQ-hFrLMM; amount 1000 of eip155:84532/0x036CbD53842c5426634e7929541eC2318f3dCF7e to 0x49eb0465BF175F0a88113EfB55B642fe7307F5f2, named by the seller's resource token and approved in the auth token"
+    },
+    {
+      "check": "payment: EIP-3009 authorization matches offer and approval",
+      "outcome": "verified",
+      "detail": "from 0x417e81790532FE35d8285aAd529616061A545221 to 0x49eb0465BF175F0a88113EfB55B642fe7307F5f2 value 1000, nonce = derivation(auth token, offer_s256), signature by from"
+    },
+    {
+      "check": "chain: transfer settled with the bound nonce",
+      "outcome": "verified",
+      "detail": "tx 0xb72c141db5ddf1024e0742d0f5e9ac15f7b882172ba2dc0ced19d6a0cebc995e block 68252235 on eip155:84532: AuthorizationUsed with the bound nonce and Transfer of 1000 to payTo (packaged receipt; not re-fetched (run with -rpc to confirm against the chain))"
+    },
+    {
+      "check": "receipt: seller's signed receipt (x402 offer-receipt, JWS)",
+      "outcome": "verified",
+      "detail": "tx 0xb72c141db5ddf1024e0742d0f5e9ac15f7b882172ba2dc0ced19d6a0cebc995e, payer 0x417e81790532FE35d8285aAd529616061A545221, resource http://127.0.0.1:52774/item, issued 2026-12-06T15:51:56Z"
+    }
+  ],
+  "horizon": [
+    {
+      "artifact": "agent token",
+      "alg": "ML-DSA-65",
+      "key_from": "http://127.0.0.1:52773 /.well-known/aauth-agent.json (snapshot)",
+      "class": "post-quantum"
+    },
+    {
+      "artifact": "resource token",
+      "alg": "ML-DSA-65",
+      "key_from": "http://127.0.0.1:52774 /.well-known/aauth-resource.json (snapshot)",
+      "class": "post-quantum"
+    },
+    {
+      "artifact": "auth token (approval)",
+      "alg": "ML-DSA-65",
+      "key_from": "http://127.0.0.1:52773 /.well-known/aauth-person.json (snapshot)",
+      "class": "post-quantum"
+    },
+    {
+      "artifact": "request signature",
+      "alg": "ML-DSA-65",
+      "key_from": "auth token cnf.jwk",
+      "class": "post-quantum"
+    },
+    {
+      "artifact": "receipt",
+      "alg": "ML-DSA-65",
+      "key_from": "http://127.0.0.1:52774 /.well-known/aauth-resource.json (snapshot)",
+      "class": "post-quantum"
+    },
+    {
+      "artifact": "payment",
+      "alg": "secp256k1 (EIP-3009, EIP-712)",
+      "key_from": "payer address (recovered)",
+      "class": "classical"
+    }
+  ],
+  "notes": [
+    "Local run: AAuth's https server-identifier rule is relaxed for http://127.0.0.1 parties.",
+    "Tokens and signatures are evaluated as of the paid request (2026-12-06T15:51:55Z), not today.",
+    "Purchase terms are carried in AAuth scope values (x402:offer/amount/asset/payto); this stretches what scope is for and the x402:* names are demo-only. AAuth R3 would carry them as a hash-pinned R3 document (r3_uri, r3_s256, display) with r3_s256 and r3_granted in the auth token."
+  ]
+}

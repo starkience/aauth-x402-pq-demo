@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AAuth and x402 together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: engineering explainer, clinical, few words.
+   IDEA: a protocol sequence chart from an RFC, redrawn with two inks.
+   PICTURE: one swimlane chart; AAuth in blue ink, x402 in orange ink, rows where they meet on a yellow slab.
+   COLOUR and TYPE: white ground, ink #101418, blue and orange for the two protocols, yellow #ffd84a only for the joins; Manrope + JetBrains Mono for wire names.
+   LAYOUT: finding as title, chart full width under it, then the joins and the split of duties. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9ecf0);--slate:light-dark(#5b6573,#9aa3af);
+  --line:light-dark(#e3e6ea,#2a3038);--aauth:light-dark(#2846c8,#8ea2ff);--x402:light-dark(#c2410c,#ff9a5c);
+  --join:light-dark(#ffe98a,#4a4016);--joinmark:#ffd84a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1320px;margin:0 auto}
+h1{font:700 clamp(28px,3.6vw,44px)/1.08 Manrope,sans-serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance;max-width:24ch}
+.lede{margin:0;color:var(--slate);max-width:68ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin:18px 0 0;padding:0;list-style:none;font-size:14px}
+.key li{display:flex;align-items:center;gap:8px}
+.sw{width:26px;height:0;border-top:2.5px solid}
+.sw.a{border-color:var(--aauth)}.sw.x{border-color:var(--x402)}
+.sw.j{height:14px;border:0;background:var(--join);border-radius:2px}
+.scroll{overflow-x:auto}
+figure{margin:20px 0 0}
+#chart{display:block;width:100%;min-width:920px;height:auto}
+figcaption{font-size:14px;color:var(--slate);margin-top:8px;max-width:80ch}
+svg text{font-family:Manrope,sans-serif;font-size:12.5px;fill:var(--ink)}
+svg .lane{font-weight:700;font-size:13px}
+svg .sub{fill:var(--slate);font-size:11.5px}
+svg .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px}
+svg .life{stroke:var(--line);stroke-width:1.2;stroke-dasharray:3 4}
+svg .sa{stroke:var(--aauth);fill:none}
+svg .sx{stroke:var(--x402);fill:none}
+svg .fa{fill:var(--aauth)}
+svg .fx{fill:var(--x402)}
+svg .lbl{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+svg .onjoin{stroke:var(--join)}
+svg .joinrow{fill:var(--join)}
+svg .phase{fill:var(--slate);font-size:11px;font-weight:600;letter-spacing:.02em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:8px}
+h2{font:700 22px/1.2 Manrope,sans-serif;margin:0 0 10px}
+.joins{margin:0;padding:0;list-style:none}
+.joins li{padding:10px 0 10px 14px;border-left:4px solid var(--joinmark);margin-bottom:10px;background:linear-gradient(90deg,var(--join),transparent 70%)}
+.joins b{display:block}
+.duty{border-top:3px solid;padding-top:10px}
+.duty.a{border-color:var(--aauth)}.duty.x{border-color:var(--x402)}
+.duty h3{margin:0 0 6px;font-size:17px}
+.duty ul{margin:0;padding-left:18px}
+.duty li{margin-bottom:4px}
+code{font:14px "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--slate);margin-top:18px}
+@media(max-width:600px){body{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+<section class="band">
+  <h1>AAuth decides who may buy what. x402 moves the money.</h1>
+  <p class="lede">One purchase in the demo, message by message. Blue messages are AAuth, orange are x402. On the yellow rows the two are joined: the approval names the exact x402 offer, and the payment only works for that approval.</p>
+  <ul class="key" aria-label="Legend">
+    <li><span class="sw a"></span>AAuth: identity, signed requests, approval</li>
+    <li><span class="sw x"></span>x402: offer, payment, settlement</li>
+    <li><span class="sw j"></span>where they meet (our glue)</li>
+  </ul>
+  <figure>
+    <div class="scroll">
+      <svg id="chart" role="img" aria-label="Sequence of one purchase: AAuth establishes who the agent acts for and gets the person's approval of the x402 offer; x402 carries the offer, the payment and its settlement on Base Sepolia; the approval and payment are joined by the offer terms in the AAuth scope and a payment nonce derived from the approval."></svg>
+    </div>
+    <figcaption>Arrows run top to bottom in time. Every AAuth token and request signature can be ML-DSA-65 (post-quantum); the EIP-3009 payment is secp256k1.</figcaption>
+  </figure>
+</section>
+
+<section class="band">
+  <div class="grid">
+    <div>
+      <h2>Where they meet</h2>
+      <ul class="joins">
+        <li><b>One 402, two protocols</b>The seller answers with the x402 offer and, beside it, an AAuth resource token whose scope holds the same terms.</li>
+        <li><b>The approval names the offer</b>The person server signs an auth token whose scope is <code>x402:offer:&lt;hash&gt;</code>, amount, asset and pay-to.</li>
+        <li><b>The nonce comes from the approval</b>EIP-3009 nonce = SHA-256(label, hash of the auth token, offer hash). The payer refuses to pay for anything else.</li>
+        <li><b>One request carries both</b>The paid request presents the auth token and PAYMENT-SIGNATURE; the seller checks scope = offer and nonce = approval before x402 settles.</li>
+      </ul>
+    </div>
+    <div class="duty a">
+      <h3>AAuth answers: who, and allowed?</h3>
+      <ul>
+        <li>Agent token: the agent provider vouches for the agent's key.</li>
+        <li>Every request signed with that key (RFC 9421).</li>
+        <li>Person token: the agent acts for a person.</li>
+        <li>Auth token: the person approved this purchase.</li>
+      </ul>
+    </div>
+    <div class="duty x">
+      <h3>x402 answers: how is it paid?</h3>
+      <ul>
+        <li>402 Payment Required with the offer.</li>
+        <li>Signed USDC transfer authorization (EIP-3009).</li>
+        <li>Facilitator settles it on Base Sepolia.</li>
+        <li>Seller returns the item with a signed receipt.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">Scope terms and the approval-derived nonce are this demo's design, not part of AAuth or x402. x402.org settles the payment unchanged.</p>
+</section>
+</main>
+
+<script>
+{
+const lanes = [
+  ['Agent provider', 'vouches for agent'],
+  ['Person', 'you'],
+  ['Person server', 'approves for person'],
+  ['Agent', '+ payer wallet'],
+  ['Seller', 'sells the item'],
+  ['Facilitator', 'x402.org'],
+  ['Base Sepolia', 'USDC contract'],
+];
+// [from, to, protocol, label, join?]  from === to: work done locally
+const rows = [
+  [0, 3, 'a', 'agent token (agent key inside)'],
+  [3, 4, 'a', 'GET /item · signed · agent token'],
+  [4, 3, 'a', '401 · acting for whom?'],
+  [2, 3, 'a', 'person token'],
+  [3, 4, 'a', 'GET /item · signed · person token'],
+  [4, 3, 'b', '402 · x402 offer + AAuth resource token (scope = offer)', true],
+  [3, 2, 'a', 'resource token: approve this offer?'],
+  [2, 1, 'a', 'approve 0.001 USDC to 0x49eb…?'],
+  [1, 2, 'a', 'yes'],
+  [2, 3, 'a', 'auth token · scope = this offer', true],
+  [3, 3, 'x', 'nonce = SHA-256(auth token, offer) · sign EIP-3009', true],
+  [3, 4, 'b', 'GET /item · AAuth auth token + x402 PAYMENT-SIGNATURE', true],
+  [4, 4, 'x', 'check: scope = offer, nonce = approval', true],
+  [4, 5, 'x', 'settle'],
+  [5, 6, 'x', 'transferWithAuthorization'],
+  [4, 3, 'x', '200 · item + PAYMENT-RESPONSE + signed receipt'],
+];
+const phases = [[0, 4, 'who is asking'], [5, 9, 'offer and approval'], [10, 15, 'payment']];
+const W = 1180, X0 = 150, DX = 160, TOP = 78, DY = 42, H = TOP + rows.length * DY + 26;
+const x = (i) => X0 + i * DX;
+const y = (r) => TOP + 24 + r * DY;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+let s = `<defs>
+  <marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fa"/></marker>
+  <marker id="hx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fx"/></marker>
+</defs>`;
+rows.forEach((r, i) => { if (r[4]) s += `<rect class="joinrow" x="${X0 - 40}" y="${y(i) - 27}" width="${x(6) - X0 + 80}" height="${DY - 2}" rx="3"/>`; });
+phases.forEach(([a, b, t]) => {
+  s += `<line x1="22" y1="${y(a) - 22}" x2="22" y2="${y(b) + 10}" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>`;
+  s += `<text class="phase" transform="translate(16 ${(y(a) - 22 + y(b) + 10) / 2}) rotate(-90)" text-anchor="middle">${t}</text>`;
+});
+lanes.forEach(([n, d], i) => {
+  s += `<line class="life" x1="${x(i)}" y1="${TOP - 18}" x2="${x(i)}" y2="${H - 10}"/>`;
+  s += `<text class="lane" x="${x(i)}" y="${TOP - 50}" text-anchor="middle">${esc(n)}</text>`;
+  s += `<text class="sub" x="${x(i)}" y="${TOP - 33}" text-anchor="middle">${esc(d)}</text>`;
+});
+// one arrow; 'b' (both protocols on one message) draws an AAuth and an x402 line
+const arrow = (f, t, yy, p) => {
+  const dir = t > f ? 1 : -1, x1 = x(f) + dir * 4, x2 = x(t) - dir * 4;
+  return `<line x1="${x1}" y1="${yy}" x2="${x2}" y2="${yy}" class="s${p}" stroke-width="2" marker-end="url(#h${p})"/>` +
+    `<circle cx="${x(f)}" cy="${yy}" r="3.5" class="f${p}"/>`;
+};
+rows.forEach(([f, t, p, label, j], i) => {
+  const yy = y(i), lbl = `lbl${j ? ' onjoin' : ''}`;
+  if (f === t) {
+    const x1 = x(f);
+    s += `<path d="M${x1} ${yy - 12} h26 v16 h-24" class="s${p}" stroke-width="2" marker-end="url(#h${p})"/>`;
+    s += `<circle cx="${x1}" cy="${yy - 12}" r="3.5" class="f${p}"/>`;
+    s += `<text class="${lbl}" x="${x1 + 36}" y="${yy}">${esc(label)}</text>`;
+  } else {
+    s += p === 'b' ? arrow(f, t, yy - 3, 'x') + arrow(f, t, yy + 4, 'a') : arrow(f, t, yy, p);
+    s += `<text class="${lbl}" x="${(x(f) + x(t)) / 2}" y="${yy - 11}" text-anchor="middle">${esc(label)}</text>`;
+  }
+});
+const svg = document.getElementById('chart');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+svg.innerHTML = s;
+}
+</script>
+</body>
+</html>

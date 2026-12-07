@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+keys/
+runs/
+.git/
+.superpowers/
+tools/crosscheck/node_modules/
+bin/
+dist/

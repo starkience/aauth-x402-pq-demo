@@ -1,0 +1,11 @@
+http:
+  routers:
+    all:
+      rule: "PathPrefix(`/`)"
+      entryPoints: [web]
+      service: backend
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: "http://backend-go:8080"
