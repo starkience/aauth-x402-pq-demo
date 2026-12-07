@@ -162,7 +162,7 @@ AAuth's protocol needed no change. The gaps were in aauth-go, the Go library (ch
 
 **Agent side: the payment hook.** When a resource answers 402, aauth-go's `Transport` gets the auth token if the 402 asks for one, calls `Payment.Settle(ctx, *PaymentRequiredError)`, then resends the request (`third_party/aauth-go/transport.go:285-303`).
 
-- **It can't see the price.** With x402 v2, the hook gets the seller's URL, the AAuth requirement and an empty body, but not the price, which is only in the `PAYMENT-REQUIRED` header. (x402 v1 put it in the body.)
+- **It can't see the price.** With x402 v2, the hook gets the seller's URL, the AAuth requirement and a body holding only an error message, but not the price, which is only in the `PAYMENT-REQUIRED` header. (x402 v1 put it in the body.)
 - **It can't send the payment.** With x402 (v1 and v2), the payment travels inside the retried request, as a header (`PAYMENT-SIGNATURE`; `X-PAYMENT` in v1). `Settle` can only return "paid" or an error.
 - **It doesn't get the auth token.** In our design the payment's nonce is derived from it, to link the payment to the person's approval.
 
@@ -174,6 +174,8 @@ AAuth's protocol needed no change. The gaps were in aauth-go, the Go library (ch
 
 - **Agent:** a thin layer under aauth-go (`internal/pay/transport.go`) reads the price from the 402's header, then adds the payment, with its nonce derived from the auth token, to the retried request. aauth-go's own hook is left empty; it is only set because aauth-go does not retry a 402 without one.
 - **Seller:** x402's middleware writes its 402 with the price, then the seller adds `AAuth-Requirement` to that same response (`internal/seller/seller.go`), so one 402 asks for both.
+
+`TestPaymentHookAloneCannotPayX402` (`internal/demo/hookonly_test.go`) runs the purchase with only aauth-go's hook: the retries carry the auth token but no payment, the seller answers 402 each time, and nothing settles.
 
 A possible fix in aauth-go: pass the 402's headers and the auth token to the hook, let it return headers for the retry, and add a 402 variant of the auth-token challenge. aauth-go's own tests use a fake payment handler, and we found no issue or pull request on this (checked 2026-12-07).
 
