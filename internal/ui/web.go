@@ -4,14 +4,20 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+	"os"
 )
 
 //go:embed web
 var webFS embed.FS
 
 // registerPage serves the page at / and its assets under /static/.
+// UI_WEB_DIR, when set, serves the page from that directory instead of
+// the embedded copy, so edits show on reload (local development only).
 func registerPage(mux *http.ServeMux) {
 	sub, _ := fs.Sub(webFS, "web")
+	if dir := os.Getenv("UI_WEB_DIR"); dir != "" {
+		sub = os.DirFS(dir)
+	}
 	static := http.StripPrefix("/static/", http.FileServerFS(sub))
 	mux.Handle("GET /static/", noCache(static))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

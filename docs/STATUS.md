@@ -7,6 +7,7 @@
 - The public page offers Live: x402.org only (no facilitator key on Railway), no Mode choice and no Simulated. x402.org runs may overlap, up to 8 runs at a time (a ninth gets 409). Runs on our own facilitator (local only) go one at a time; the server answers 409 while one is in progress.
 - Signatures: ML-DSA-65 everywhere by default; the payment stays secp256k1. The demo is educational.
 - Go 1.27.0 (`go.mod`). aauth-go ML-DSA patches stay in our fork (`third_party/aauth-go`), not upstreamed.
+- 2026-12-08: page redesigned as a sequence diagram with five scenarios (you approve, spending rule approves, over spending limit, you decline, payment doesn't match approval), step timings, a run summary (time, requests, what AAuth adds on the wire), "Latest live transactions" with replay, x402 glossary terms, hover popups on the signature options and on "checker". The live-run log is kept in memory on Railway (`HISTORY_FILE` unset): it empties on each deploy. A volume would need the container to run as root (distroless nonroot cannot write a Railway volume).
 - Next: phase 3 (below).
 
 The dated sections below are a record. Where they differ from this section or from the code, this section and the code are current.

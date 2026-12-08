@@ -14,10 +14,61 @@ const PARTY = {
 };
 const STATE_TEXT = {
   planned: 'planned', pending: 'in progress', waiting: 'your turn', done: 'done',
-  refused: 'declined', failed: 'failed', skipped: 'not reached',
+  refused: 'refused', failed: 'failed', skipped: 'not reached',
 };
 const USDC = '0x036cbd53842c5426634e7929541ec2318f3dcf7e';
-const PAYMENT_LINE = 'classical (secp256k1). A post-quantum payer is next.';
+
+// Header names by protocol, for the "on the wire" view.
+const X402_HEADERS = ['payment-required', 'payment-signature', 'payment-response'];
+const AAUTH_HEADERS = ['aauth-requirement', 'signature', 'signature-input', 'signature-key', 'signature-error'];
+// Header names as the specs write them (Go sends them in canonical case).
+const SPEC_NAME = {
+  'payment-required': 'PAYMENT-REQUIRED', 'payment-signature': 'PAYMENT-SIGNATURE', 'payment-response': 'PAYMENT-RESPONSE',
+  'aauth-requirement': 'AAuth-Requirement', signature: 'Signature', 'signature-input': 'Signature-Input',
+  'signature-key': 'Signature-Key', 'signature-error': 'Signature-Error',
+};
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five'];
+const ms = (v) => (v >= 1000 ? (v / 1000).toFixed(1) + ' s' : Math.round(v) + ' ms');
+const PARTY_SHORT = { seller: 'the seller', 'person-server': 'the person server', 'agent-provider': 'the agent provider' };
+
+// The sequence diagram. Lanes: 0 agent, 1 seller, 2 person server (with the
+// person), 3 facilitator and chain. Step 11 (the checker) sits below it.
+const LANE = { agent: 0, 'agent-provider': 0, seller: 1, 'person-server': 2, person: 2, facilitator: 3, chain: 3 };
+const PHASES = [
+  { n: 1, title: 'Identity', steps: [1, 2, 3] },
+  { n: 2, title: 'Offer', steps: [4] },
+  { n: 3, title: 'Approval', steps: [5, 6] },
+  { n: 4, title: 'Payment and settlement', steps: [7, 8, 9, 10] },
+];
+// Step labels that change with the scenario.
+const SCENARIO_LABEL = {
+  policy: { 5: 'Your spending rule approves' },
+  'over-limit': { 5: 'Your spending rule checks the price' },
+  decline: { 5: 'You say no' },
+  cheat: { 7: 'Signs a Payment Authorization that does not match the approval' },
+};
+const scenarioNow = () => (S.running || S.done || S.error ? S.scenario : null) || controls().scenario;
+const labelOf = (n) => SCENARIO_LABEL[scenarioNow()]?.[n] || FLOW[n].label;
+// One line per scenario, shown under the scenario buttons.
+const SCENARIO_HINT = {
+  approve: 'The run stops at step 5 and you click Approve. Then 0.001 test USDC settles on Base Sepolia.',
+  policy: 'You set a spending rule: up to 0.01 USDC at this Seller. Your person server approves on its own, without asking you, and 0.001 test USDC settles.',
+  'over-limit': 'Your spending rule allows up to 0.0005 USDC, but the item costs 0.001. Your person server says no, so nothing is paid.',
+  decline: 'You say no to the purchase. Without your approval the agent cannot pay, so nothing is paid.',
+  cheat: 'You approve, but the agent sends a payment that does not match your approval. The Seller checks the two, refuses before settlement, and nothing is paid.',
+};
+const FLOW = {
+  1: { label: 'Gets its agent token from its provider', proto: 'aauth', self: 0 },
+  2: { label: 'Asks for the Resource. 401: acting for whom?', proto: 'aauth', from: 0, to: 1 },
+  3: { label: 'Person token: the agent acts for a Principal', proto: 'aauth', from: 2, to: 0 },
+  4: { label: '402: payment requirements + AAuth challenge', proto: 'both', from: 1, to: 0 },
+  5: { label: 'You, the Principal, approve the exact offer', proto: 'aauth', self: 2 },
+  6: { label: 'Auth token: the signed approval', proto: 'aauth', from: 2, to: 0 },
+  7: { label: 'Signs the Payment Authorization, tied to the approval', proto: 'x402', self: 0 },
+  8: { label: 'Payment Authorization + approval, one request', proto: 'both', from: 0, to: 1 },
+  9: { label: 'Verifies and settles 0.001 USDC', proto: 'x402', from: 1, to: 3 },
+  10: { label: 'Resource + signed receipt', proto: 'x402', from: 1, to: 0 },
+};
 
 const $ = (id) => document.getElementById(id);
 // API origin: empty means this page's own server; the static build points it
@@ -27,6 +78,7 @@ const S = {
   config: null, planned: new Map(), steps: new Map(), prev: new Map(),
   selected: null, follow: true, runId: null, es: null, running: false,
   done: null, error: null, mode: 'simulated', fac: null, current: null, msgOpen: false,
+  replay: null, history: [],
 };
 
 // A simulated run never reaches the chain.
@@ -86,34 +138,147 @@ function stepOf(n) { return S.steps.get(n) || S.planned.get(n); }
 function buildRows() {
   const ol = $('steps');
   ol.replaceChildren();
-  for (const n of S.planned.keys()) {
-    const btn = el('button', { type: 'button', class: 'step', 'data-n': n, onclick: () => select(n, true) });
-    ol.append(el('li', {}, btn));
+  for (const ph of PHASES) {
+    ol.append(el('li', { class: 'phase', 'data-phase': ph.n, 'aria-hidden': 'true' }, el('span', { class: 'pn', text: String(ph.n) }), ph.title));
+    for (const n of ph.steps) {
+      if (!S.planned.has(n)) continue;
+      const btn = el('button', { type: 'button', class: 'srow', 'data-n': n, onclick: () => select(n, true) });
+      ol.append(el('li', {}, btn));
+    }
   }
+  const sizes = $('sizes');
+  sizes.replaceChildren(...[...S.planned.keys()].filter((n) => FLOW[n]).map((n) =>
+    el('li', { class: 'size', 'data-n': n })));
   ol.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const cur = Number(document.activeElement?.dataset?.n);
     if (!cur) return;
-    const next = Math.max(1, Math.min(S.planned.size, cur + (e.key === 'ArrowDown' ? 1 : -1)));
+    const order = [...ol.querySelectorAll('.srow')].map((x) => Number(x.dataset.n));
+    const i = order.indexOf(cur) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (i < 0 || i >= order.length) return;
     e.preventDefault();
-    select(next, true);
-    ol.querySelector(`[data-n="${next}"]`).focus();
+    select(order[i], true);
+    ol.querySelector(`[data-n="${order[i]}"]`).focus();
   });
 }
 
+// One row of the diagram: an arrow between two lanes, or a note on one lane.
 function renderRow(n) {
   const s = stepOf(n);
+  const f = FLOW[n];
   const btn = $('steps').querySelector(`[data-n="${n}"]`);
-  if (!btn || !s) return;
+  if (!btn || !s || !f) return;
   btn.dataset.state = s.state;
+  btn.dataset.proto = f.proto;
   btn.setAttribute('aria-current', S.selected === n ? 'true' : 'false');
   const ours = s.tag === 'our design' ? el('b', { class: 'tag ours', title: 'Our design: not in a spec', text: 'ours' }) : null;
-  const what = el('span', { class: 'what' },
-    el('span', { class: 'title' }, titleOf(s), ours),
-    el('span', { class: 'sub', text: explainOf(s) }));
-  const state = el('span', { class: 'state', 'data-state': s.state, text: STATE_TEXT[s.state] || s.state });
-  btn.replaceChildren(el('span', { class: 'n', text: String(n) }), what, state, bytes(n, s));
-  btn.setAttribute('aria-label', `Step ${n}: ${titleOf(s)}. ${STATE_TEXT[s.state] || s.state}.`);
+  const lo = f.self !== undefined ? f.self : Math.min(f.from, f.to);
+  const hi = f.self !== undefined ? f.self : Math.max(f.from, f.to);
+  const dir = f.self !== undefined ? 'self' : f.to > f.from ? 'right' : 'left';
+  const stopped = s.state === 'refused' || s.state === 'failed'
+    ? el('b', { class: 'x', text: `✕ ${s.status && s.status !== 200 ? s.status + ' ' : ''}${s.state}` }) : null;
+  const mark = el('span', { class: `mark ${dir}${f.self >= 2 ? ' far' : ''}`, style: `--lo:${lo};--hi:${hi}` },
+    el('span', { class: 'lbl' }, labelOf(n), ours, stopped),
+    dir === 'self' ? el('span', { class: 'dot' }) : el('span', { class: 'line' }));
+  btn.replaceChildren(mark);
+  if (s.dur_ms) btn.append(el('span', { class: 'dur', text: ms(s.dur_ms) }));
+  btn.setAttribute('aria-label', `Step ${n}: ${s.title}. ${labelOf(n)}. ${STATE_TEXT[s.state] || s.state}.`);
+  renderSize(n);
+}
+
+// A phase's number fills in when all its steps are done, red if one stopped.
+function renderPhases() {
+  for (const li of $('steps').querySelectorAll('.phase')) {
+    const ph = PHASES[Number(li.dataset.phase) - 1];
+    const st = ph.steps.map((n) => S.steps.get(n)?.state);
+    li.classList.toggle('done', st.every((x) => x === 'done'));
+    li.classList.toggle('stopped', st.some((x) => x === 'refused' || x === 'failed'));
+  }
+}
+
+// Headers of one HTTP part, sorted into x402, AAuth and other.
+function wireSplit(part) {
+  const out = { x402: [], aauth: [] };
+  for (const h of part?.headers || []) {
+    const n = h.name.toLowerCase();
+    const size = h.name.length + 2 + h.value.length;
+    if (X402_HEADERS.includes(n)) out.x402.push([SPEC_NAME[n], size]);
+    else if (AAUTH_HEADERS.includes(n)) out.aauth.push([SPEC_NAME[n], size]);
+  }
+  return out;
+}
+const kbOf = (list) => (list.reduce((a, [, b]) => a + b, 0) / 1000).toFixed(1) + ' KB';
+const names = (list) => list.map(([n]) => n).join(', ');
+
+// After a run: how long it took, how many requests the agent made, and
+// what AAuth added to x402's messages.
+function renderRunSum() {
+  const box = $('runsum');
+  const d = S.done;
+  if (!d || S.running) {
+    box.replaceChildren(el('p', { class: 'note' }, el('span', { class: 'label', text: 'After a run' }),
+      el('span', { text: 'How long it took, how many requests the agent made, and what AAuth adds to x402’s messages.' })));
+    return;
+  }
+  const lines = [];
+  const purchase = Math.max(0, (d.elapsed_ms || 0) - (d.wait_ms || 0));
+  const s8 = S.steps.get(8);
+  const t = [`The purchase took ${ms(purchase)}`];
+  if (d.wait_ms > 50) t.push(`plus ${ms(d.wait_ms)} waiting for ${S.scenario === 'policy' || S.scenario === 'over-limit' ? 'the spending rule' : 'you'}`);
+  let time = t.join(', ') + '.';
+  if (s8?.dur_ms && d.paid) time += ` Step 8 took ${ms(s8.dur_ms)}, settlement included${simulated() ? ' (simulated: the stub settles instantly)' : ''}.`;
+  if (d.report) {
+    const out = shownOutcome(d.report);
+    lines.push(['Checker', el('button', { type: 'button', class: 'link vres ' + (out === 'verified' ? 'ok' : 'bad'), text: out, onclick: () => select(11, true) })]);
+  }
+  lines.push(['Time', time]);
+  const req = d.requests || {};
+  const total = Object.values(req).reduce((a, b) => a + b, 0);
+  if (total) {
+    const parts = ['seller', 'person-server', 'agent-provider'].filter((p) => req[p]).map((p) => `${req[p]} to ${PARTY_SHORT[p]}`);
+    lines.push(['Requests', `The agent made ${total} HTTP requests: ${parts.join(', ')}. With x402 alone it makes 2, both to the seller.`]);
+  }
+  const w4 = wireSplit(S.steps.get(4)?.message?.response);
+  const w8 = wireSplit(S.steps.get(8)?.message?.request);
+  if (w4.x402.length || w8.x402.length) {
+    const bits = [];
+    const count = (n) => `${WORD[n] || n} header${n === 1 ? '' : 's'}`;
+    if (w4.aauth.length) bits.push(`${count(w4.aauth.length)} to the 402 (${names(w4.aauth)}, ${kbOf(w4.aauth)})`);
+    if (w8.aauth.length) bits.push(`${count(w8.aauth.length)} to the paid request (${names(w8.aauth)}, ${kbOf(w8.aauth)})`);
+    lines.push(['On the wire', `x402 keeps its own headers (${[...new Set([...w4.x402, ...w8.x402].map(([n]) => n))].join(', ')}) in the standard format. AAuth adds ${bits.join(' and ')}. The payment's nonce is derived from the approval (ours).`]);
+  }
+  box.replaceChildren(...lines.map(([k, v]) => el('p', {}, el('span', { class: 'label', text: k }), el('span', {}, v))));
+  box.hidden = false;
+}
+
+// Detail panel: the step's headers, split by protocol.
+function wireBlock(s) {
+  const parts = [['Request', s.message?.request], ['Response', s.message?.response]]
+    .map(([k, p]) => [k, wireSplit(p)]).filter(([, w]) => w.x402.length || w.aauth.length);
+  if (!parts.length) return null;
+  const col = (title, cls, list) => el('div', { class: 'wcol ' + cls },
+    el('p', { class: 'label', text: title }),
+    list.length ? el('ul', {}, list.map(([n, b]) => el('li', {}, el('code', { text: n }), el('span', { text: b.toLocaleString() + ' B' })))) : el('p', { class: 'note', text: 'none' }));
+  return el('section', { class: 'wire' },
+    el('h3', { text: 'On the wire' }),
+    parts.map(([k, w]) => el('div', { class: 'wrow' },
+      el('p', { class: 'wk', text: k }),
+      col('x402, unchanged', 'x', w.x402),
+      col('AAuth, added', 'a', w.aauth))));
+}
+
+
+function renderSizesNote() {
+  const any = [...S.steps.values()].some((s) => s.req_bytes || s.res_bytes) || S.prev.size > 0;
+  document.querySelector('.pqsec').classList.toggle('empty', !any);
+}
+
+function renderSize(n) {
+  const li = $('sizes').querySelector(`[data-n="${n}"]`);
+  const s = stepOf(n);
+  if (!li || !s) return;
+  li.replaceChildren(el('button', { type: 'button', class: 'size-row', onclick: () => select(n, true) },
+    el('span', { class: 'sl' }, el('span', { class: 'n', text: String(n) }), labelOf(n)), bytes(n, s)));
 }
 
 function bytes(n, s) {
@@ -135,6 +300,9 @@ function bytes(n, s) {
 
 function renderAll() {
   for (const n of S.planned.keys()) renderRow(n);
+  renderRunSum();
+  renderPhases();
+  renderSizesNote();
   renderParties();
   renderNow();
   renderDetail();
@@ -167,11 +335,9 @@ function knowsFacts() {
 
 // Before a run: the general answers.
 const KNOWS_GENERAL = [
-  ['Who pays?', 'a wallet address', 'the wallet, plus the agent: its key vouched for by its agent provider. Nothing ties the wallet to the agent.'],
-  ['On whose behalf?', 'unknown', 'a person, pseudonymous, via their person server'],
-  ['Did a person allow this purchase?', 'unknown: whoever holds the wallet key can pay', 'a signed approval of this exact offer'],
-  ['Same caller as before?', 'only if the same wallet is reused; a new wallet is free', 'agent and person ids persist; every request is signed'],
-  ['Evidence if disputed', 'a transfer on chain', 'approval, signed request and payment, provably linked'],
+  ['Which Principal does the agent act for?', 'unknown', 'the Principal, as a Pairwise Identifier from their person server'],
+  ['Did the Principal approve this purchase?', 'unknown: anyone holding the Wallet key can pay', 'a signed approval of this exact offer'],
+  ['Evidence Record if disputed', 'a transfer on chain', 'the approval and the payment, provably linked'],
 ];
 
 function renderKnows() {
@@ -181,45 +347,36 @@ function renderKnows() {
       el('th', { scope: 'row', text: q }),
       el('td', { 'data-l': 'x402 alone' }, a.startsWith('unknown') ? [el('span', { class: 'no', text: 'unknown' }), a.slice(7)] : a),
       el('td', { class: 'plus', 'data-l': 'x402 + AAuth', text: b }))));
-    $('knows-sub').textContent = 'x402 alone proves a wallet paid. AAuth adds who is paying, for whom, and that a person approved this exact offer. A run fills in its real values.';
     return;
   }
   const v = (x, fallback) => (x ? el('code', { text: x }) : el('span', { class: 'tbd', text: fallback }));
   const usdc = f.amount ? human(USDC, f.amount) : '';
   const txLabel = simulated() ? 'made-up tx ' : 'tx ';
   const rows = [
-    ['Who pays?',
-      [ 'wallet ', v(mid(f.payer), 'a wallet address') ],
-      [ 'wallet ', v(mid(f.payer), 'address'), ' and agent ', v(f.agent, 'its id'), ', key vouched for by its agent provider', f.agentAlg ? ` (${f.agentAlg})` : '', '. ', el('span', { class: 'tbd', text: 'Nothing ties the wallet to the agent.' }) ]],
-    ['On whose behalf?',
+    ['Which Principal does the agent act for?',
       [ el('span', { class: 'no', text: 'unknown' }) ],
-      [ 'a person, pseudonymous id ', v(mid(f.person, 8, 4), 'from the person server'), ', via their person server' ]],
-    ['Did a person allow this purchase?',
-      [ el('span', { class: 'no', text: 'unknown' }), ': whoever holds the wallet key can pay' ],
+      [ 'the Principal, Pairwise Identifier ', v(mid(f.person, 8, 4), 'from the person server'), ', from their person server' ]],
+    ['Did the Principal approve this purchase?',
+      [ el('span', { class: 'no', text: 'unknown' }), ': anyone holding the Wallet key can pay' ],
       [ 'signed approval ', v(mid(f.jti, 6, 4), 'id'), ' of this exact offer', usdc ? `: ${usdc} to ` : '', f.payto ? el('code', { text: mid(f.payto) }) : '', f.approvalAlg ? ` (${f.approvalAlg})` : '' ]],
-    ['Same caller as before?',
-      [ 'only if the same wallet is reused; a new wallet is free' ],
-      [ 'agent and person ids persist; every request is signed with the agent’s key. ', el('span', { class: 'tbd', text: 'This demo starts every run with fresh parties, so here they change.' }) ]],
-    ['Evidence if disputed',
+    ['Evidence Record if disputed',
       [ 'a transfer on chain', f.tx ? [ ': ', txLabel, el('code', { text: mid(f.tx, 8, 4) }) ] : '' ],
       [ 'approval → nonce ', v(mid(f.nonce, 8, 4), 'derived from it'), ' → ', f.tx ? [ txLabel, el('code', { text: mid(f.tx, 8, 4) }) ] : 'the transfer', ': provably linked' ]],
   ];
   $('knows-table').tBodies[0].replaceChildren(...rows.map(([q, a, b]) =>
     el('tr', {}, el('th', { scope: 'row', text: q }), el('td', { 'data-l': 'x402 alone' }, a), el('td', { class: 'plus', 'data-l': 'x402 + AAuth' }, b))));
-  $('knows-sub').textContent = f.tx
-    ? `From this run. x402 alone proves a wallet paid; AAuth adds who is paying, for whom, and that a person approved this exact offer.${simulated() ? ' Simulated: the transaction is made up.' : ''}`
-    : 'x402 alone proves a wallet paid. AAuth adds who is paying, for whom, and that a person approved this exact offer. Run a purchase to fill in real values.';
 }
 
 // ---------- parties and status line ----------
 
 function renderParties() {
   const s = S.current ? stepOf(S.current) : null;
-  for (const li of $('parties').querySelectorAll('li')) {
-    li.classList.toggle('from', !!s && li.dataset.party === s.from);
-    li.classList.toggle('to', !!s && li.dataset.party === s.to && s.to !== s.from);
-    if (li.dataset.party === 'facilitator' || li.dataset.party === 'chain') li.lastChild.textContent = partyName(li.dataset.party);
+  const f = s && FLOW[s.n];
+  for (const sp of $('lanes').querySelectorAll('span')) {
+    const l = Number(sp.dataset.lane);
+    sp.classList.toggle('on', !!f && (l === f.self || l === f.from || l === f.to));
   }
+  $('lane-fac').textContent = simulated() ? 'Stub Facilitator (simulated)' : S.fac === 'self' ? 'Our Facilitator → Base' : 'Facilitator: x402.org';
 }
 
 function renderNow() {
@@ -235,11 +392,10 @@ function renderNow() {
   if (waiting) { now.classList.add('attention'); now.textContent = 'Your turn: approve or decline (step 5).'; return; }
   if (S.done) {
     const r = S.done.report;
+    // A paid run needs no status line: the diagram and step 11 show it.
     now.textContent = !S.done.paid
-      ? `Ended: ${S.done.reason || 'nothing was paid'}`
-      : simulated()
-        ? `Done · simulated: nothing settled on chain · checker: off-chain checks ${r ? r.off_chain : 'n/a'}, chain made up`
-        : `Done · paid on Base Sepolia · checker: ${r ? r.overall : 'n/a'}`;
+      ? `Ended: ${(S.done.reason || 'nothing was paid').replace(/\.?$/, '.')}`
+      : simulated() ? 'Simulated: nothing settled on chain.' : '';
     if (!S.done.paid || (r && shownOutcome(r) !== 'verified')) now.classList.add('bad');
     return;
   }
@@ -266,12 +422,12 @@ function renderDetail() {
   if (!S.selected) { d.append(emptyState()); return; }
   const s = stepOf(S.selected);
   const ours = s.tag === 'our design';
+  if (s.n !== 11) d.append(el('p', { class: 'eyebrow' }, `Step ${s.n} · ${partyName(s.from)} → ${partyName(s.to)} · `, STATE_TEXT[s.state] || s.state));
   d.append(
-    el('p', { class: 'eyebrow' }, `Step ${s.n} · ${partyName(s.from)} → ${partyName(s.to)} · `, STATE_TEXT[s.state] || s.state),
     el('h2', {}, titleOf(s), el('b', { class: ours ? 'tag ours' : 'tag std', text: ours ? 'our design' : 'standard' })),
   );
   if (s.n === 5 && s.state === 'waiting' && s.purchase) d.append(approvalBox(s.purchase));
-  d.append(el('p', { class: 'lead', text: explainOf(s) }));
+  if (s.n !== 11) d.append(el('p', { class: 'lead', text: explainOf(s) }));
   if (s.n === 9 && S.mode === 'simulated' && s.state !== 'planned') {
     d.append(el('p', { class: 'note', text: 'Simulated: no USDC moves.' }));
   }
@@ -284,25 +440,25 @@ function renderDetail() {
   }
   const facts = [];
   if (s.status) facts.push(['HTTP', s.status]);
+  if (s.dur_ms) facts.push(['time', ms(s.dur_ms) + (s.n === 8 ? ', settlement included' : '')]);
   if (s.req_bytes) facts.push(['request headers', s.req_bytes.toLocaleString() + ' B']);
   if (s.res_bytes) facts.push(['response headers', s.res_bytes.toLocaleString() + ' B']);
   const big = Object.entries(s.largest || {}).sort((a, b) => b[1] - a[1])[0];
   if (big) facts.push(['largest', `${big[0]} ${big[1].toLocaleString()} B`]);
   if (facts.length) d.append(el('ul', { class: 'facts' }, facts.map(([k, v]) => el('li', {}, k + ' ', el('b', { text: String(v) })))));
+  const wb = wireBlock(s);
+  if (wb) d.append(wb);
   if (s.message) d.append(messageBlock(s));
   if (s.n === 11 && S.done) d.append(resultBlock(S.done));
-  if (s.n === 11 && S.done?.paid) d.append(el('p', {}, el('a', { href: '#knows-title', text: 'What the seller knows: x402 alone vs x402 + AAuth ↓' })));
+  if (s.n === 11 && S.done?.paid) d.append(el('p', {}, el('a', { href: '#knows-title', text: 'What the Seller can verify ↓' })));
   for (const a of s.artifacts || []) d.append(artifactBlock(a));
-  d.append(el('p', { class: 'spec' }, 'Source: ', s.spec));
+  if (s.n !== 11) d.append(el('p', { class: 'spec' }, 'Source: ', s.spec));
 }
 
 function emptyState() {
   return el('div', { class: 'empty' },
-    el('h2', { text: 'Press Run' }),
-    el('ol', {},
-      el('li', { text: 'At step 5 you approve the purchase.' }),
-      el('li', { text: 'Click a step for its message, tokens and signatures.' }),
-      el('li', { text: 'Bars: header bytes. Post-quantum signatures cross default proxy limits.' })));
+    el('h2', { text: 'Pick a scenario and run it' }),
+    el('p', { text: 'You play the person. In "You approve" and "Payment doesn’t match approval" the run stops at step 5 for your answer. Click an arrow to see its HTTP message, tokens and signatures.' }));
 }
 
 function approvalBox(p) {
@@ -383,25 +539,13 @@ function artifactBlock(a) {
 // A simulated run can only show its off-chain checks; its overall result is
 // indeterminate because the transaction is made up.
 const shownOutcome = (r) => (r.simulated ? r.off_chain : r.overall);
-const CHAIN_SOURCE = {
-  rpc: 'chain receipt re-fetched from Base Sepolia',
-  package: 'chain receipt from the evidence, not re-fetched',
-  simulated: 'chain part made up (simulated), overall: indeterminate',
-};
 
 function resultBlock(done) {
   const r = done.report;
   const box = el('div', {});
   if (!r) return box;
   const ok = shownOutcome(r) === 'verified';
-  const note = `${r.results.length} checks` + (r.simulated ? ' · off-chain only' : '') + (CHAIN_SOURCE[r.chain_source] ? ` · ${CHAIN_SOURCE[r.chain_source]}` : '');
-  box.append(el('div', { class: 'result ' + (ok ? 'ok' : 'bad') }, el('span', { class: 'big', text: shownOutcome(r) }),
-    el('span', { class: 'note', text: note })));
-  const pq = r.horizon.filter((h) => h.class === 'post-quantum').length;
-  const classical = r.horizon.filter((h) => h.class !== 'post-quantum').map((h) => h.artifact);
-  box.append(el('p', { class: 'pqline' },
-    el('b', { class: 'cls pq', text: `post-quantum: ${pq} of ${r.horizon.length} signatures` }),
-    classical.length ? el('span', { class: 'cls classical', text: ` · classical: ${classical.join(', ')}` }) : null));
+  box.append(el('div', { class: 'result ' + (ok ? 'ok' : 'bad') }, el('span', { class: 'big', text: shownOutcome(r) })));
   box.append(el('h3', { class: 'label', text: 'Checks' }));
   // In a simulated run the chain checks only see the stub's made-up receipt.
   const fake = (c) => r.simulated && c.check.startsWith('chain:');
@@ -415,7 +559,6 @@ function resultBlock(done) {
     el('span', { text: h.artifact }),
     el('span', { class: 'alg', text: h.alg }),
     el('span', { class: 'cls ' + (h.class === 'post-quantum' ? 'pq' : 'classical'), text: h.class })))));
-  if (r.horizon.some((h) => h.artifact === 'payment')) box.append(el('p', { class: 'note', text: 'Payment: ' + PAYMENT_LINE }));
   return box;
 }
 
@@ -440,6 +583,7 @@ function controls() {
     mode: v === 'simulated' ? 'simulated' : 'live',
     fac: v === 'live-hosted' ? 'hosted' : v === 'live' ? 'self' : null,
     preset: PRESETS[f.preset.value], passcode: $('passcode').value,
+    scenario: f.elements.scenario.value || 'approve',
   };
 }
 
@@ -466,7 +610,7 @@ async function refreshConfig() {
 
 function syncControls() {
   const { mode, fac } = controls();
-  if (!S.running) { S.mode = mode; S.fac = fac; }
+  if (!S.running && !S.replay) { S.mode = mode; S.fac = fac; }
   const live = S.config?.live;
   const facs = S.config?.live_facilitators || [];
   const needCode = live && S.config.live_passcode_required && mode === 'live';
@@ -480,8 +624,10 @@ function syncControls() {
       ? 'Real payment: 0.001 test USDC on Base Sepolia, settled by x402.org.'
       : 'Real payment: 0.001 test USDC plus gas, settled by our facilitator.';
     if (left !== null) hint += ` ${left} of ${S.config.live_daily_cap} left today.`;
-  } else hint = 'Simulated: a stub facilitator makes up the settlement; nothing reaches the chain.';
+  } else hint = 'Simulated: a stub facilitator makes up the settlement. Nothing reaches the chain.';
   $('mode-hint').textContent = hint;
+  $('sc-hint').textContent = SCENARIO_HINT[controls().scenario] || '';
+  if (!S.running) for (const n of S.planned.keys()) renderRow(n);
   renderParties();
   $('run').disabled = S.running;
   // Offered live options only; when today's cap is used up, none.
@@ -489,7 +635,8 @@ function syncControls() {
   // Where anyone may pay through x402.org, that is the only mode shown.
   // Once today's cap is used up, Simulated comes back so the page can still run.
   const onlyHosted = offered['live-hosted'] && !S.config?.live_passcode_required && left !== 0;
-  for (const i of $('controls').querySelectorAll('input')) {
+  for (const i of $('controls').elements) {
+    if (i.tagName !== 'INPUT') continue;
     if (i.name !== 'mode') { i.disabled = S.running; continue; }
     const shown = i.value === 'simulated' ? !onlyHosted : offered[i.value];
     i.closest('label').hidden = !shown;
@@ -502,23 +649,23 @@ function syncControls() {
 async function start(e) {
   e.preventDefault();
   if (S.running) return;
-  const { mode, fac, preset, passcode } = controls();
+  const { mode, fac, preset, passcode, scenario } = controls();
   if (mode === 'live' && fac === 'self' && !confirm('Live run on Base Sepolia: spends 0.001 test USDC and facilitator gas. Continue?')) return;
-  await run(mode, fac, preset, passcode);
+  await run(mode, fac, preset, passcode, scenario);
 }
 
-async function run(mode, fac, preset, passcode) {
+async function run(mode, fac, preset, passcode, scenario) {
   // keep the last run's sizes for comparison
   if (S.steps.size) {
     S.prev = new Map([...S.steps].filter(([, s]) => s.req_bytes || s.res_bytes).map(([n, s]) => [n, { req: s.req_bytes || 0, res: s.res_bytes || 0 }]));
   }
   S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null;
-  S.running = true; S.mode = mode; S.fac = fac;
-  syncControls(); renderAll();
+  S.running = true; S.mode = mode; S.fac = fac; S.scenario = scenario; S.replay = null;
+  syncControls(); renderAll(); renderHistory();
   try {
     const res = await fetch(`${API}/api/run`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, facilitator: fac || '', token_alg: preset.token_alg, request_alg: preset.request_alg, passcode }),
+      body: JSON.stringify({ mode, facilitator: fac || '', token_alg: preset.token_alg, request_alg: preset.request_alg, passcode, scenario }),
     });
     const body = await res.json().catch(() => ({}));
     if (res.status !== 201) throw new Error(body.error || `server answered ${res.status}`);
@@ -534,20 +681,15 @@ function listen(id) {
   const es = new EventSource(`${API}/api/runs/${id}/events`);
   S.es = es;
   es.addEventListener('step', (e) => {
-    const s = { ...S.planned.get(JSON.parse(e.data).n), ...JSON.parse(e.data) };
-    S.steps.set(s.n, s);
-    S.current = s.n;
-    if (S.follow) S.selected = s.n;
-    if (s.n === 5 && s.state === 'waiting') { S.selected = 5; S.follow = true; }
+    const s = applyStep(e.data);
     renderAll();
     if (s.n === 5 && s.state === 'waiting') $('detail').querySelector('.approval .primary')?.focus();
   });
   es.addEventListener('done', (e) => {
-    S.done = JSON.parse(e.data);
     es.close();
-    finishRun();
-    S.selected = S.done.paid ? 11 : (S.steps.has(5) ? 5 : S.selected);
+    applyDone(e.data);
     renderAll();
+    loadHistory(false);
   });
   es.addEventListener('error', (e) => {
     if (!(e instanceof MessageEvent) && es.readyState === EventSource.CLOSED) {
@@ -571,6 +713,107 @@ function listen(id) {
   });
 }
 
+function applyStep(data) {
+  const d = JSON.parse(data);
+  const s = { ...S.planned.get(d.n), ...d };
+  S.steps.set(s.n, s);
+  S.current = s.n;
+  if (S.follow) S.selected = s.n;
+  if (s.n === 5 && s.state === 'waiting') { S.selected = 5; S.follow = true; }
+  return s;
+}
+
+function applyDone(data) {
+  S.done = JSON.parse(data);
+  finishRun();
+  // Show where the run stopped: the last refused or failed step.
+  const stoppedAt = [...S.steps.values()].filter((x) => x.state === 'refused' || x.state === 'failed').map((x) => x.n).pop();
+  S.selected = S.done.paid ? 11 : (stoppedAt || (S.steps.has(5) ? 5 : S.selected));
+}
+
+// ---------- latest live transactions ----------
+
+const BASESCAN = 'https://sepolia.basescan.org/tx/';
+const when = (iso) => (iso || '').replace('T', ' ').slice(0, 16);
+const presetName = (h) => Object.values(PRESETS).find((p) => p.token_alg === h.token_alg && p.request_alg === h.request_alg)?.label
+  || `${h.token_alg} / ${h.request_alg}`;
+
+const SCENARIO_NAME = new Proxy({}, {
+  get: (_, v) => document.querySelector(`#scenario input[value="${v}"]`)?.closest('label')?.textContent.trim(),
+});
+
+function resultText(h) {
+  if (h.paid) return 'Paid 0.001 USDC';
+  if (h.stopped_at === 8) return 'Refused before settlement (step 8)';
+  if (h.stopped_at) return `No payment (step ${h.stopped_at})`;
+  return 'Failed';
+}
+
+async function loadHistory(autoReplay) {
+  try {
+    const res = await fetch(`${API}/api/history`);
+    if (!res.ok) return;
+    S.history = await res.json();
+  } catch { return; }
+  renderHistory();
+  // Before anyone runs one, the diagram shows the latest real payment.
+  if (autoReplay && !S.running && !S.done && !S.error) {
+    const h = S.history.find((x) => x.replay && x.paid) || S.history.find((x) => x.replay);
+    if (h) replay(h.id);
+  }
+}
+
+function renderHistory() {
+  const box = $('txlog');
+  box.hidden = !S.history.length;
+  $('txbody').replaceChildren(...S.history.map((h) => {
+    const link = h.tx && (h.explorer || '').startsWith(BASESCAN)
+      ? el('a', { href: h.explorer, target: '_blank', rel: 'noopener', text: mid(h.tx, 8, 6) + ' ↗' }) : el('span', { class: 'muted', text: '—' });
+    const open = h.replay
+      ? el('button', { type: 'button', class: 'link', text: when(h.at), onclick: () => { replay(h.id); $('steps').scrollIntoView({ block: 'start' }); } })
+      : el('span', { text: when(h.at) });
+    const tr = el('tr', { class: S.replay?.id === h.id ? 'current' : '' },
+      el('td', {}, open),
+      el('td', { text: SCENARIO_NAME[h.scenario] || h.scenario }),
+      el('td', { text: presetName(h) }),
+      el('td', { class: h.paid ? 'ok' : 'bad', text: resultText(h), title: h.reason || '' }),
+      el('td', { class: 'num', text: h.paid && h.settle_ms ? ms(h.settle_ms) : '—' }),
+      el('td', {}, link));
+    return tr;
+  }));
+}
+
+async function replay(id) {
+  if (S.running) return;
+  let h;
+  try {
+    const res = await fetch(`${API}/api/history/${id}`);
+    if (!res.ok) throw new Error(`server answered ${res.status}`);
+    h = await res.json();
+  } catch (err) {
+    $('now').textContent = 'Could not load that run: ' + err.message;
+    return;
+  }
+  S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null;
+  S.mode = 'live'; S.fac = h.facilitator; S.scenario = h.scenario; S.replay = h; S.runId = null;
+  // The controls show the replayed run, so Run repeats it.
+  const f = $('controls');
+  const sc = document.querySelector(`#scenario input[value="${h.scenario}"]`);
+  if (sc) sc.checked = true;
+  const pk = Object.entries(PRESETS).find(([, p]) => p.token_alg === h.token_alg && p.request_alg === h.request_alg)?.[0];
+  if (pk) f.preset.value = pk;
+  for (const e of h.events) {
+    const data = JSON.stringify(e.data);
+    if (e.name === 'step') applyStep(data);
+    else if (e.name === 'done') applyDone(data);
+    else if (e.name === 'error') { S.error = e.data.message || 'the run failed'; finishRun(); }
+  }
+  if (!S.done && !S.error) finishRun();
+  syncControls();
+  renderAll();
+  renderHistory();
+}
+
 function finishRun() {
   sessionStorage.removeItem('run');
   for (const [n, p] of S.planned) {
@@ -580,7 +823,7 @@ function finishRun() {
   S.running = false;
   S.current = null;
   syncControls();
-  if (S.mode === 'live') refreshConfig().then(() => { if (!S.running) syncControls(); });
+  if (S.mode === 'live' && !S.replay) refreshConfig().then(() => { if (!S.running) syncControls(); });
 }
 
 function stop(msg) {
@@ -607,9 +850,83 @@ async function decide(yes) {
 
 // ---------- boot ----------
 
+// ---------- "checker" explained on hover ----------
+
+const CHECKER_TIP = 'Our checker is a separate program that re-checks the run after it ends. ' +
+  'It verifies every signature, checks that the payment matches the offer and your approval, ' +
+  'and on live runs reads the transfer from Base Sepolia itself instead of trusting the Facilitator. ' +
+  'Each check comes out verified, contradicted or indeterminate. It is our tool, not part of AAuth or x402.';
+const CHECKER_RE = /\b[Cc]hecker\b(?!\.json)/;
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'TITLE', 'OPTION']);
+
+// Wraps each mention of "checker" in an underlined term.
+function markCheckers(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      for (let p = n.parentElement; p; p = p.parentElement) {
+        if (SKIP_TAGS.has(p.tagName) || p.classList.contains('term') || p.id === 'floattip') return NodeFilter.FILTER_REJECT;
+      }
+      return CHECKER_RE.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  const hits = [];
+  while (walker.nextNode()) hits.push(walker.currentNode);
+  for (let node of hits) {
+    let m;
+    while (node && (m = CHECKER_RE.exec(node.data))) {
+      const word = node.splitText(m.index);
+      node = word.splitText(m[0].length);
+      const inButton = word.parentElement.closest('button, a, label');
+      const term = el('span', { class: 'term', tabindex: inButton ? null : '0', 'aria-describedby': 'floattip' });
+      word.replaceWith(term);
+      term.append(word);
+    }
+  }
+}
+
+// One popup for every term, placed by script so no scrolling panel clips it.
+function setupTermTip() {
+  const tip = el('div', { id: 'floattip', class: 'floattip', role: 'tooltip', text: CHECKER_TIP });
+  document.body.append(tip);
+  let current = null;
+  const show = (term) => {
+    current = term;
+    (term.closest('dialog') || document.body).append(tip);
+    const r = term.getBoundingClientRect();
+    const w = Math.min(320, innerWidth - 16);
+    tip.style.width = w + 'px';
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+    tip.style.left = left + 'px';
+    tip.style.setProperty('--arrow', (r.left + r.width / 2 - left) + 'px');
+    const below = r.bottom + 10 + tip.offsetHeight < innerHeight;
+    tip.classList.toggle('above', !below);
+    tip.style.top = (below ? r.bottom + 10 : r.top - 10 - tip.offsetHeight) + 'px';
+    tip.classList.add('on');
+  };
+  const hide = (term) => { if (current === term) { current = null; tip.classList.remove('on'); } };
+  for (const [ev, fn] of [['mouseover', show], ['focusin', show], ['mouseout', hide], ['focusout', hide]]) {
+    document.addEventListener(ev, (e) => {
+      const term = e.target.closest?.('.term');
+      if (!term) return;
+      if ((ev === 'mouseout') && term.contains(e.relatedTarget)) return;
+      fn(term);
+    });
+  }
+  addEventListener('scroll', () => { if (current) hide(current); }, true);
+  markCheckers(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType === 1 && n.id !== 'floattip') markCheckers(n);
+      else if (n.nodeType === 3 && n.parentElement) markCheckers(n.parentElement);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 async function boot() {
+  setupTermTip();
   $('controls').addEventListener('submit', start);
   $('controls').addEventListener('change', syncControls);
+  $('scenario').addEventListener('change', syncControls);
   $('about-open').addEventListener('click', () => $('about').showModal());
   try {
     const res = await fetch(`${API}/api/config`);
@@ -633,6 +950,7 @@ async function boot() {
     syncControls(); renderAll();
     listen(saved.id);
   }
+  loadHistory(!saved?.id);
 }
 
 boot();

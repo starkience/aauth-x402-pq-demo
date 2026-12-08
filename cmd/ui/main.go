@@ -77,6 +77,7 @@ func main() {
 	opts.Live, opts.LiveHosted = self, hosted
 	live := self != nil || hosted != nil
 	opts.LivePasscode = os.Getenv("LIVE_PASSCODE")
+	opts.HistoryFile = os.Getenv("HISTORY_FILE")
 	open, err := liveOpen(os.Getenv("LIVE_OPEN"))
 	if err != nil {
 		fail(log, "LIVE_OPEN", err)

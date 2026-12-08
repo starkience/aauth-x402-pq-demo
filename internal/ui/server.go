@@ -45,6 +45,8 @@ type Options struct {
 	AbandonAfter    time.Duration // no viewer this long: the run stops waiting for approval; 0: 30s
 	AllowedOrigins  []string      // origins (e.g. https://site.vercel.app) whose pages may call /api/; none: same origin only
 	Log             *slog.Logger
+	// HistoryFile keeps the recent live runs across restarts; "": memory only.
+	HistoryFile string
 }
 
 // Done ends a run's event stream.
@@ -54,8 +56,13 @@ type Done struct {
 	Reason    string          `json:"reason,omitempty"`
 	Report    *checker.Report `json:"report,omitempty"`
 	ElapsedMS int64           `json:"elapsed_ms"`
-	Tx        string          `json:"tx,omitempty"`
-	Explorer  string          `json:"explorer,omitempty"`
+	// WaitMS is the time the run waited for the person's decision (or the
+	// rule's), part of ElapsedMS.
+	WaitMS int64 `json:"wait_ms"`
+	// Requests counts the agent's HTTP requests, by server party.
+	Requests map[string]int `json:"requests,omitempty"`
+	Tx       string         `json:"tx,omitempty"`
+	Explorer string         `json:"explorer,omitempty"`
 }
 
 // Server runs purchases for the page.
@@ -73,6 +80,8 @@ type Server struct {
 	wrongSince time.Time // start of the current wrong-passcode window
 	wrongCount int
 	lockUntil  time.Time // live refused for everyone until then
+
+	history []historyEntry // recent live runs, newest first
 }
 
 const keepRuns = 32
@@ -91,7 +100,7 @@ func New(o Options) *Server {
 	if o.Log == nil {
 		o.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	return &Server{o: o, runs: map[string]*run{}}
+	return &Server{o: o, runs: map[string]*run{}, history: loadHistory(o.HistoryFile)}
 }
 
 // Handler serves the API and the page.
@@ -103,6 +112,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/runs/{id}/approval", s.approval)
 	mux.HandleFunc("GET /api/runs/{id}/evidence.json", s.export(func(r *run) []byte { return r.pkgJSON }))
 	mux.HandleFunc("GET /api/runs/{id}/checker.json", s.export(func(r *run) []byte { return r.reportJSON }))
+	mux.HandleFunc("GET /api/history", s.historyList)
+	mux.HandleFunc("GET /api/history/{id}", s.historyRun)
 	mux.HandleFunc("OPTIONS /api/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	registerPage(mux)
 	return securityHeaders(s.cors(mux))
@@ -155,6 +166,9 @@ type startReq struct {
 	// Facilitator picks the live backend: "self", "hosted", or "" for the
 	// first one offered (self before hosted).
 	Facilitator string `json:"facilitator"`
+	// Scenario picks how the purchase is decided and paid (scenario.go);
+	// "" is the person approving on the page.
+	Scenario string `json:"scenario"`
 }
 
 // liveBackends lists the live backends offered, self before hosted.
@@ -198,6 +212,10 @@ func (s *Server) start(w http.ResponseWriter, req *http.Request) {
 	}
 	if !allowedAlgs[sr.TokenAlg] || !allowedAlgs[sr.RequestAlg] {
 		writeErr(w, http.StatusBadRequest, "unknown algorithm")
+		return
+	}
+	if !scenarios[sr.Scenario] {
+		writeErr(w, http.StatusBadRequest, "unknown scenario")
 		return
 	}
 	var b *Backend
@@ -260,7 +278,14 @@ func (s *Server) start(w http.ResponseWriter, req *http.Request) {
 	}
 	s.active++
 	r := &run{id: newID(), live: live, self: self, subs: map[chan event]struct{}{}, tracker: NewTracker(), decide: make(chan bool, 1),
-		abandonAfter: s.o.AbandonAfter, abandoned: make(chan struct{})}
+		abandonAfter: s.o.AbandonAfter, abandoned: make(chan struct{}),
+		started: time.Now(), scenario: sr.Scenario, tokenAlg: sr.TokenAlg, requestAlg: sr.RequestAlg}
+	if live {
+		r.fac = sr.Facilitator
+		if r.fac == "" {
+			r.fac = map[bool]string{true: "self", false: "hosted"}[self]
+		}
+	}
 	r.mu.Lock()
 	r.watchers() // nobody watches yet
 	r.mu.Unlock()

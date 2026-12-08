@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	aauth "github.com/aauth-dev/aauth-go"
 
@@ -48,6 +49,10 @@ type Step struct {
 	Purchase  *demo.Purchase `json:"purchase,omitempty"`
 	Tx        string         `json:"tx,omitempty"`
 	Message   *Message       `json:"message,omitempty"`
+	// DurMS is the time from the agent's request to the server's response.
+	// For step 8 it includes the seller's call to the facilitator, which
+	// verifies and settles the payment before the seller answers.
+	DurMS int64 `json:"dur_ms,omitempty"`
 }
 
 // Message is the HTTP exchange behind a step, as it went over the wire.
@@ -96,7 +101,7 @@ var steps = map[int]meta{
 	4: {"Seller sends its offer", pSeller, pAgent, "standard", "x402 v2 (402, PAYMENT-REQUIRED); AAuth Protocol: resource token",
 		"402 with the x402 offer, plus a resource token signing the same terms. Terms in AAuth scope: our design."},
 	5: {"Person approves the purchase", pPersonSrv, pPerson, "standard", "AAuth Protocol: person server decision",
-		"You see the exact terms. No yes, no payment."},
+		"You see the exact terms. Without your yes, nothing is paid."},
 	6: {"Person server issues the approval", pPersonSrv, pAgent, "standard", "AAuth Protocol: auth token",
 		"The auth token: a signed approval of this offer, bound to the agent's key."},
 	7: {"Payer signs the payment", pAgent, pSeller, "our design", "x402 v2 exact scheme (EVM, EIP-3009); nonce derivation: this demo",
@@ -123,13 +128,32 @@ type Tracker struct {
 	paidPending bool                  // the last seller request carried a payment
 	seen        map[int]bool
 	agentKeyAlg string
+	reqAt       map[string]time.Time // when the last request to each party left
+	now         func() time.Time
+
+	// Requests counts the agent's HTTP requests, by server party.
+	Requests map[string]int
+	// DecisionMS is the time the person server waited for the decision,
+	// inside the token request of step 6; step 6's duration leaves it out.
+	DecisionMS int64
 
 	PaymentSent bool   // the payer attached a payment to a request
 	SettleError string // the seller's or facilitator's reason when a paid request failed
+	// SellerRefused: the seller answered 403 to the paid request. Its
+	// handler runs before settlement, so nothing was settled.
+	SellerRefused bool
+
+	// Scenario texts for step 5 (scenario.go). Empty: the person decides
+	// on the page.
+	ApproveNote string
+	RefuseNote  string
 }
 
 // NewTracker returns a Tracker for one run.
-func NewTracker() *Tracker { return &Tracker{seen: map[int]bool{}, lastReq: map[string]demo.Event{}} }
+func NewTracker() *Tracker {
+	return &Tracker{seen: map[int]bool{}, lastReq: map[string]demo.Event{}, reqAt: map[string]time.Time{},
+		Requests: map[string]int{}, now: time.Now}
+}
 
 var jwtRe = regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
 
@@ -137,6 +161,11 @@ var jwtRe = regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]
 func (t *Tracker) Feed(e demo.Event) []Step {
 	switch e.Kind {
 	case "approval":
+		if t.ApproveNote != "" {
+			s := newStep(5, "pending")
+			s.Explain = t.ApproveNote
+			return []Step{s}
+		}
 		s := newStep(5, "waiting")
 		s.Explain = "Waiting for the person: approve or decline the exact terms below."
 		s.Purchase = e.Purchase
@@ -162,6 +191,8 @@ func (t *Tracker) Feed(e demo.Event) []Step {
 
 func (t *Tracker) request(e demo.Event) []Step {
 	t.lastReq[e.Party] = e
+	t.reqAt[e.Party] = t.now()
+	t.Requests[e.Party]++
 	switch e.Party {
 	case pProvider:
 		return t.pending(1)
@@ -222,7 +253,11 @@ func (t *Tracker) response(e demo.Event) []Step {
 			}
 		case aauth.TypAuth:
 			if !t.seen[6] {
-				out = append(out, t.finish(newStep(5, "done")))
+				s5 := newStep(5, "done")
+				if t.ApproveNote != "" {
+					s5.Explain = t.ApproveNote
+				}
+				out = append(out, t.finish(s5))
 				s := t.exchange(newStep(6, "done"), e)
 				s.Artifacts = []Artifact{t.jwt("Auth token", tok)}
 				out = append(out, t.finish(s))
@@ -232,6 +267,9 @@ func (t *Tracker) response(e demo.Event) []Step {
 	if e.Status >= 400 && strings.HasPrefix(urlPath(e.URL), "/ps/") && !t.seen[6] && len(out) == 0 {
 		s := newStep(5, "refused")
 		s.Explain = "The person declined (or did not answer). No auth token was issued, so nothing can be paid."
+		if t.RefuseNote != "" {
+			s.Explain = t.RefuseNote
+		}
 		s.Status = e.Status
 		out = append(out, t.finish(s))
 	}
@@ -248,6 +286,17 @@ func (t *Tracker) sellerResponse(e demo.Event) []Step {
 		if pv := req.Get("PAYMENT-SIGNATURE"); pv != "" {
 			s.Artifacts = append(s.Artifacts, Artifact{Name: "PAYMENT-SIGNATURE", Value: pv, Claims: b64JSON(pv), Bytes: len(pv),
 				Alg: "secp256k1 (EIP-3009)", Class: "classical"})
+		}
+		if e.Status == http.StatusForbidden {
+			t.SellerRefused = true
+			t.SettleError = failureCause(e)
+			s.State = "refused"
+			s.Explain = "The seller refused before settlement"
+			if t.SettleError != "" {
+				s.Explain += ": " + t.SettleError
+			}
+			s.Explain += ". Nothing was settled, and no USDC moved."
+			return []Step{t.finish(s)}
 		}
 		if e.Status != http.StatusOK {
 			t.SettleError = failureCause(e)
@@ -292,6 +341,12 @@ func (t *Tracker) sellerResponse(e demo.Event) []Step {
 // exchange copies the sizes of an exchange onto s.
 func (t *Tracker) exchange(s Step, e demo.Event) Step {
 	s.Status, s.ReqBytes, s.ResBytes = e.Status, e.ReqBytes, e.ResBytes
+	if at, ok := t.reqAt[e.Party]; ok {
+		s.DurMS = max(1, t.now().Sub(at).Milliseconds())
+		if s.N == 6 {
+			s.DurMS = max(1, s.DurMS-t.DecisionMS)
+		}
+	}
 	s.Message = &Message{Response: responsePart(e)}
 	if r, ok := t.lastReq[e.Party]; ok {
 		s.Message.Request = requestPart(r)

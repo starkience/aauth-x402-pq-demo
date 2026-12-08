@@ -43,6 +43,10 @@ type run struct {
 	idle         *time.Timer
 
 	pkgJSON, reportJSON []byte
+
+	// For the history of live runs.
+	started                             time.Time
+	scenario, tokenAlg, requestAlg, fac string
 }
 
 func (r *run) emit(name string, v any) {

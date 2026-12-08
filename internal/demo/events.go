@@ -60,7 +60,8 @@ func (o *observer) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	e := Event{Kind: "response", Party: party, Method: req.Method, URL: req.URL.String(), Status: res.StatusCode,
 		Header: res.Header.Clone(), ReqBytes: pay.HeaderSize(req.Header), ResBytes: pay.HeaderSize(res.Header)}
-	if party != "seller" && res.Body != nil {
+	// Seller bodies are read only for a 403: its text says why the seller refused.
+	if (party != "seller" || res.StatusCode == http.StatusForbidden) && res.Body != nil {
 		b, rerr := io.ReadAll(res.Body)
 		_ = res.Body.Close()
 		if rerr != nil {

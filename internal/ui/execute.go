@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"time"
 
@@ -48,10 +49,23 @@ func (s *Server) execute(r *run, b *Backend, sr startReq) {
 	if floor := s.o.ApprovalTimeout + 2*time.Minute; cfg.RequestTimeout < floor {
 		cfg.RequestTimeout = floor
 	}
-	cfg.Approve = s.approver(r)
+	s.applyScenario(r, &cfg, sr.Scenario)
+	// Time spent on the decision: a person's click or the rule.
+	var waitMS int64
+	decide := cfg.Approve
+	cfg.Approve = func(ctx context.Context, p demo.Purchase) (bool, string) {
+		t0 := time.Now()
+		ok, reason := decide(ctx, p)
+		r.mu.Lock()
+		waitMS = time.Since(t0).Milliseconds()
+		r.tracker.DecisionMS = waitMS
+		r.mu.Unlock()
+		return ok, reason
+	}
+	waitForPerson := manual(sr.Scenario)
 	cfg.Events = func(e demo.Event) {
 		r.mu.Lock()
-		if e.Kind == "approval" {
+		if e.Kind == "approval" && waitForPerson {
 			r.waiting = true
 		}
 		steps := r.tracker.Feed(e)
@@ -65,8 +79,17 @@ func (s *Server) execute(r *run, b *Backend, sr startReq) {
 	elapsed := time.Since(start).Milliseconds()
 
 	r.mu.Lock()
-	declined, paymentSent := r.declined, r.tracker.PaymentSent
+	declined, paymentSent, refusedBySeller := r.declined, r.tracker.PaymentSent, r.tracker.SellerRefused
+	wait, requests := waitMS, maps.Clone(r.tracker.Requests)
 	r.mu.Unlock()
+	// Every "done" event carries the run's timing and request counts.
+	end = func(name string, v any) {
+		if d, ok := v.(Done); ok {
+			d.WaitMS, d.Requests = wait, requests
+			v = d
+		}
+		last = event{name, mustJSON(v)}
+	}
 	// The daily cap counts payments: a live run that never sent one
 	// (declined, abandoned, failed before paying) gives its slot back.
 	if r.live && !paymentSent {
@@ -100,6 +123,19 @@ func (s *Server) execute(r *run, b *Backend, sr startReq) {
 		d.Tx, _ = res.Package.PaymentResponse["transaction"].(string)
 		if b.Explorer != "" && d.Tx != "" {
 			d.Explorer = b.Explorer + d.Tx
+		}
+		end("done", d)
+	case refusedBySeller:
+		r.mu.Lock()
+		cause := r.tracker.SettleError
+		r.mu.Unlock()
+		reason := "the seller refused the payment before settlement"
+		if cause != "" {
+			reason += " (" + redact(cause) + ")"
+		}
+		d := Done{Reason: reason + ". Nothing was settled", ElapsedMS: elapsed}
+		if res != nil {
+			d.Status = res.Status
 		}
 		end("done", d)
 	case declined != "":
@@ -151,6 +187,9 @@ func (s *Server) finish(r *run, last event) {
 		close(ch)
 	}
 	r.mu.Unlock()
+	if r.live {
+		s.record(r)
+	}
 }
 
 func mustJSON(v any) []byte {

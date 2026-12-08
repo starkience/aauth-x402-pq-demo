@@ -269,6 +269,7 @@ The page and the server can run together (`docker build -t aauth-x402-pq-demo-ui
 **Server settings:**
 - **Live runs:** the keys go in the host's secret env vars, plus either `LIVE_PASSCODE` or `LIVE_OPEN=true` (anyone may pay). The server refuses to start in public mode with neither.
 - **`LIVE_DAILY_CAP`:** paid runs per UTC day, 20 by default, or `none` for no cap. A run that ends without paying doesn't count.
+- **`HISTORY_FILE`:** where the server keeps its latest live runs, which the page lists under "Latest live transactions" and replays on load. Point it at a persistent volume; without one the list starts empty after each deploy.
 - **Concurrent runs:** runs on x402.org may overlap, up to 8; runs on our own facilitator go one at a time.
 
 `docs/STATUS.md` describes the current deployment.

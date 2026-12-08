@@ -26,7 +26,7 @@ func TestPageServed(t *testing.T) {
 	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("GET /: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
-	for _, id := range []string{`id="run"`, `id="steps"`, `id="parties"`, `id="detail"`, `value="live-hosted"`} {
+	for _, id := range []string{`id="run"`, `id="steps"`, `id="lanes"`, `id="detail"`, `value="live-hosted"`} {
 		if !strings.Contains(body, id) {
 			t.Errorf("page lacks %s", id)
 		}
@@ -39,9 +39,11 @@ func TestPageServed(t *testing.T) {
 		}
 		all += b
 	}
-	// Offline rule: no external hosts except the block explorer.
+	// Offline rule: no external hosts except the block explorer and plain
+	// links to GitHub (the spec PR and this repo); the page loads nothing
+	// from either, and its CSP would block it.
 	for _, u := range regexp.MustCompile(`https?://[^\s"'<>)]+`).FindAllString(all, -1) {
-		if !strings.HasPrefix(u, "https://sepolia.basescan.org/") {
+		if !strings.HasPrefix(u, "https://sepolia.basescan.org/") && !strings.HasPrefix(u, "https://github.com/") {
 			t.Errorf("external URL in page: %s", u)
 		}
 	}
