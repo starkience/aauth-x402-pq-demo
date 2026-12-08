@@ -120,6 +120,8 @@
   <form method="dialog" class="about">
     <p class="eyebrow">About this demo</p>
     <h2 id="about-title">What it shows, and what is ours</h2>
+    <h3 class="label">The spec</h3>
+    <p>AAuth is a draft, still being written by the OpenID Foundation’s AAuth Working Group. The official text is at <a href="https://github.com/openid/aauth-protocol" target="_blank" rel="noopener">openid/aauth-protocol</a>. The working group’s home is <a href="https://github.com/openid/aauth" target="_blank" rel="noopener">openid/aauth</a>.</p>
     <h3 class="label">Setup</h3>
     <p>The agent provider, person server and seller run in one process, with fresh keys for each run. The agent provider and the person server share one server, and ids are local (<code>@127.0.0.1</code>). x402.org, run by Coinbase, settles 0.001 test USDC on Base Sepolia with no change to x402. After each run, a checker verifies the evidence against the keys recorded in it and fetches the transaction receipt from the chain again.</p>
     <h3 class="label">Post-quantum</h3>
@@ -129,7 +131,7 @@
       <li>The payment nonce is SHA-256 of a label, the auth token's hash and the offer hash, so each approval can pay once. This construction is ours.</li>
       <li>The purchase terms ride in the AAuth <code>scope</code>. AAuth R3 would use a hash-pinned document.</li>
       <li>The receipt names its key by the AAuth key id, not a DID.</li>
-      <li>ML-DSA in aauth-go is our patch, in our own fork. It is not upstream.</li>
+      <li>aauth-go is a community implementation, not the official spec. ML-DSA in it is our patch, in our own fork, not upstream.</li>
       <li>The rule in the scenarios (up to 0.01 USDC at this seller) is written into this demo's person server.</li>
     </ul>
     <h3 class="label">Header-size guides</h3>
