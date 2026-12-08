@@ -2,6 +2,8 @@
 
 An agent buys something for a person. **AAuth** tells the seller which person the agent acts for, and that the person approved this exact purchase. **x402** pays for it over HTTP. This demo runs both in one purchase, ties the approval to the payment, and can sign every AAuth message with a post-quantum algorithm (ML-DSA-65).
 
+AAuth began as an individual [IETF Internet-Draft](https://datatracker.ietf.org/doc/draft-hardt-oauth-aauth-protocol/) by Dick Hardt, editor of OAuth 2.0 ([RFC 6749](https://www.rfc-editor.org/rfc/rfc6749)), and moved on 6 December 2026 to the OpenID Foundation's AAuth Working Group, where it continues as AAuth Protocol 1.0.
+
 **Try it:** https://aauth-x402-pq-demo.vercel.app. Pick a scenario and press Run purchase. The page shows each step, the signed HTTP messages, every signature's size, and a real settlement on Base Sepolia (test USDC).
 
 > **Work in progress.** Both standards are still changing, and so is this demo.
