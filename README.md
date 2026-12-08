@@ -5,14 +5,16 @@ An agent buys something for a person. **AAuth** tells the seller which person th
 **Try it:** https://aauth-x402-pq-demo.vercel.app. Pick a scenario and press Run purchase. The page shows each step, the signed HTTP messages, every signature's size, and a real settlement on Base Sepolia (test USDC).
 
 > **Work in progress.** Both standards are still changing, and so is this demo.
-> - **AAuth** is a draft of the OpenID Foundation [AAuth Working Group](https://openid.net/wg/aauth/). The draft now lives at [openid/aauth-protocol](https://github.com/openid/aauth-protocol) (AAuth Protocol 1.0, draft 00, 6 December 2026). This demo was built against the earlier individual draft, [draft-hardt-oauth-aauth-protocol-11](https://datatracker.ietf.org/doc/draft-hardt-oauth-aauth-protocol/), and has not been re-checked against draft 00.
+> - **AAuth** is a draft of the OpenID Foundation [AAuth Working Group](https://openid.net/wg/aauth/), still being written. For the official text, follow the Foundation's GitHub: [openid/aauth-protocol](https://github.com/openid/aauth-protocol) is the spec (AAuth Protocol 1.0, draft 00, 6 December 2026), and [openid/aauth](https://github.com/openid/aauth) is the working group's home (charter, meetings, process). This demo was built against the earlier individual draft, [draft-hardt-oauth-aauth-protocol-11](https://datatracker.ietf.org/doc/draft-hardt-oauth-aauth-protocol/), and has not been re-checked against draft 00.
 > - **Algorithms.** The published draft uses Ed25519. The working group's current direction is ML-DSA-65 for every server key and RS256 for the agent's key ([PR #23](https://github.com/openid/aauth-protocol/pull/23), open, not merged). AAuth's JavaScript library has started on it: an RS256 key for every agent token, and ML-DSA-65 agent provider keys as an option ([`aauth-dev/packages-js`](https://github.com/aauth-dev/packages-js), 8 December 2026). This demo does not follow it yet: it offers Ed25519, ML-DSA-65 tokens with an Ed25519 request key, or ML-DSA-65 everywhere. It has no RS256.
-> - **aauth-go runs from our own fork.** The demo uses [aauth-go](https://github.com/aauth-dev/aauth-go), a Go implementation of the draft, through our own fork in `third_party/aauth-go`. Upstream aauth-go has no ML-DSA. We added it in the fork. The patches are not upstreamed.
+> - **aauth-go runs from our own fork.** The demo uses [aauth-go](https://github.com/aauth-dev/aauth-go), a community Go implementation of the draft, not part of the official spec work. It runs through our own fork in `third_party/aauth-go`. Upstream aauth-go has no ML-DSA. We added it in the fork. The patches are not upstreamed.
 > - **The link between AAuth and x402 is ours.** Neither standard defines it. See [The binding](#the-binding-ours).
 >
 > Testnet only. Educational, not production code.
 
 ## How AAuth fits in x402
+
+This section describes the two specs, not a library. The AAuth draft plans for x402: a `402` "says authorization and payment are both required; the payment requirement is conveyed separately, by x402" ([AAuth Protocol, Requirement Responses](https://openid.github.io/aauth-protocol/main.html#requirement-responses)). In this demo, aauth-go needs wrappers from us to carry the payment: see [A gap in aauth-go](#a-gap-in-aauth-go).
 
 An x402 payment (v2, exact scheme, an EIP-3009 USDC transfer) proves that a wallet signed a transfer matching the offer. It says nothing about who the buyer is. AAuth fills that gap:
 
@@ -91,7 +93,7 @@ Before x402 settles, the seller checks that the approval comes from a person ser
 
 | Part | Standard or ours |
 |---|---|
-| Agent, person, resource and auth tokens; signed requests | AAuth |
+| Agent, person, resource and auth tokens; signed requests | AAuth ([openid/aauth-protocol](https://github.com/openid/aauth-protocol)), through our fork of aauth-go |
 | `402` offer, `PAYMENT-SIGNATURE`, facilitator settlement | x402 v2, exact scheme on EVM |
 | Seller's receipt | x402 `offer-receipt` extension, signed with the seller's AAuth key (ours) |
 | Offer in `scope`, nonce from the approval | ours |
@@ -129,7 +131,7 @@ The fork needed no protocol change: an `AKP` key type with RFC 9964 thumbprints,
 
 ## A gap in aauth-go
 
-aauth-go's payment hook cannot carry an x402 v2 payment: it does not see the price (in the `PAYMENT-REQUIRED` header), it cannot add the payment header to the retried request, and it does not get the auth token. Its resource side also always answers `401`, never a `402` carrying `AAuth-Requirement`. The demo works around both (`internal/pay/transport.go`, `internal/seller/seller.go`). Reported upstream as [aauth-go#14](https://github.com/aauth-dev/aauth-go/issues/14). `internal/demo/hookonly_test.go` reproduces it.
+aauth-go is a community implementation, so this is a gap in one library, not in the AAuth spec. Its payment hook cannot carry an x402 v2 payment: it does not see the price (in the `PAYMENT-REQUIRED` header), it cannot add the payment header to the retried request, and it does not get the auth token. Its resource side also always answers `401`, never a `402` carrying `AAuth-Requirement`. The demo works around both (`internal/pay/transport.go`, `internal/seller/seller.go`). Reported upstream as [aauth-go#14](https://github.com/aauth-dev/aauth-go/issues/14). `internal/demo/hookonly_test.go` reproduces it.
 
 ## What the demo does not show
 
