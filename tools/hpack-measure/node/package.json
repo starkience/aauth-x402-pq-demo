@@ -1,0 +1,9 @@
+{
+  "name": "hpack-measure",
+  "private": true,
+  "type": "module",
+  "description": "HPACK wire measurement of AAuth Signature-Key headers",
+  "dependencies": {
+    "@hellocoop/httpsig": "2.8.0"
+  }
+}
