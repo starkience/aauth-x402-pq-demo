@@ -78,6 +78,8 @@ func TestConfigListsSteps(t *testing.T) {
 func TestPageCopy(t *testing.T) {
 	srv := newTestServer(t, Options{})
 	_, body := get(t, srv.URL+"/")
+	_, js := get(t, srv.URL+"/static/app.js")
+	body += js
 	if strings.ContainsRune(body, '—') {
 		t.Error("page copy has an em dash")
 	}

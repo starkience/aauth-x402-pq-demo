@@ -382,7 +382,7 @@ dialog::backdrop { background: rgba(32, 38, 49, .35); }
 .srow .st { font: 10.5px/1.4 var(--mono); color: var(--subtle); }
 .srow[data-state="refused"] .st, .srow[data-state="failed"] .st { color: var(--pending); }
 .srow[data-state="waiting"] .st { color: var(--you); font-weight: 600; }
-.story .detail { position: static; max-height: none; border: 1px solid var(--line); background: var(--surface); margin-top: 12px; padding: 14px 18px; overflow: visible; contain: none; }
+.story .detail { position: static; height: auto; max-height: none; border: 1px solid var(--line); background: var(--surface); margin-top: 12px; padding: 14px 18px; overflow: visible; contain: none; }
 .story .detail .close { float: right; }
 
 .result-line { border-left: 3px solid var(--line); padding: 8px 14px; margin-top: 12px; background: var(--surface); }
@@ -393,6 +393,7 @@ dialog::backdrop { background: rgba(32, 38, 49, .35); }
 .more p { margin: 6px 0; font-size: 13px; }
 .more .label { margin-right: 8px; }
 
+details.pqsec > summary::-webkit-details-marker, details.txlog > summary::-webkit-details-marker { display: none; }
 details.pqsec > summary, details.txlog > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 details.pqsec > summary::before, details.txlog > summary::before { content: "▸"; color: var(--muted); }
 details[open].pqsec > summary::before, details[open].txlog > summary::before { content: "▾"; }

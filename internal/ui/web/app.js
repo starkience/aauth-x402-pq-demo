@@ -58,12 +58,15 @@ const BEAT_SAY = {
     ? 'The Agent sends a payment that does not match your approval. The Seller compares the two and refuses it before settlement, so nothing is paid.'
     : 'The Agent’s Wallet signs an x402 payment whose nonce comes from your auth token, so one approval pays once. A Facilitator settles 0.001 test USDC on Base Sepolia, and the Seller delivers the item with a signed receipt.',
 };
+const BEAT_SAY_SIM = {
+  4: 'The Agent’s Wallet signs an x402 payment whose nonce comes from your auth token, so one approval pays once. In Simulated mode a stub Facilitator makes up the settlement, and the Seller delivers the item with a signed receipt.',
+};
 // Short definitions of the groups' terms, shown on hover or focus.
 const GLOSS = {
   'person token': 'A token from your person server saying the Agent acts for a person, with an ID only this Seller sees.',
   'auth token': 'The signed approval in AAuth. It names this Seller, this offer and the Agent’s key.',
   Wallet: 'The key-holding software that signs the payment.',
-  Facilitator: 'A service that verifies the payment and settles it on chain for the Seller. Here it is x402.org.',
+  Facilitator: 'A service that verifies the payment and settles it on chain for the Seller. Live runs here use x402.org.',
   nonce: 'A one-time number inside the payment. Here it is derived from your approval, so the same approval cannot pay twice. This link is our design, not part of either spec.',
   Principal: 'The person the Agent acts for. AAuth calls them the person.',
   'Pairwise Identifier': 'An ID for the person that only this Seller sees.',
@@ -88,7 +91,7 @@ const scenarioNow = () => (S.running || S.done || S.error ? S.scenario : null) |
 const labelOf = (n) => SCENARIO_LABEL[scenarioNow()]?.[n] || FLOW[n].label;
 // One line per scenario, shown under the scenario buttons.
 const SCENARIO_HINT = {
-  approve: 'The run stops at ③ for your answer. Approve, and 0.001 test USDC settles on Base Sepolia.',
+  approve: 'The run stops at ③ for your answer. Approve, and the Agent pays 0.001 test USDC.',
   decline: 'You say no at ③. Without your approval the Seller accepts no payment, so nothing is paid.',
   cheat: 'You approve, then the Agent sends a payment that does not match. The Seller compares the two and refuses it before settlement.',
 };
@@ -220,16 +223,19 @@ function beatState(b) {
 // The four beats: state, title and sentence for this scenario, and the
 // approval box in beat 3 while the run waits for the person.
 function renderBeats() {
-  const sc = scenarioNow();
+  let sc = scenarioNow();
+  // A refusal at step 5 reads as a decline, whatever scenario was picked.
+  if (S.steps.get(5)?.state === 'refused' && (sc === 'approve' || sc === 'cheat')) sc = 'decline';
   for (const li of $('beats').querySelectorAll('.beat')) {
     const b = BEATS[Number(li.dataset.beat) - 1];
     const state = beatState(b);
     li.dataset.state = state;
-    li.classList.toggle('current', S.running && b.steps.includes(S.current));
+    const cur = S.running && b.steps.includes(S.current);
+    li.classList.toggle('current', cur);
+    if (cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     li.querySelector('.bstate').textContent = BEAT_STATE_TEXT[state];
     li.querySelector('.bt').textContent = BEAT_TITLE[sc]?.[b.n] || b.title;
-    let say = BEAT_SAY[b.n](sc);
-    if (b.n === 4 && simulated() && sc !== 'cheat') say += ' In Simulated mode a stub makes up the settlement.';
+    const say = b.n === 4 && simulated() && sc !== 'cheat' ? BEAT_SAY_SIM[4] : BEAT_SAY[b.n](sc);
     li.querySelector('.say').replaceChildren(...withTerms(say));
     const slot = li.querySelector('.slot');
     const s5 = S.steps.get(5);
@@ -289,7 +295,7 @@ function resultSummary() {
   const sim = simulated() ? ' (simulated, nothing on chain)' : '';
   if (S.error) {
     return S.errorLink
-      ? { ok: false, text: 'Paid, but the receipt could not be read. Verification incomplete.', link: S.errorLink }
+      ? { ok: false, text: 'Paid, but the transaction receipt could not be read from Base Sepolia. Verification incomplete.', link: S.errorLink }
       : { ok: false, text: `Stopped: ${S.error.replace(/\.?$/, '.')}` };
   }
   const d = S.done;
@@ -297,12 +303,18 @@ function resultSummary() {
     const f = knowsFacts();
     const amount = f.amount ? human(USDC, f.amount).replace(' USDC', ' test USDC') : '0.001 test USDC';
     const ok = !d.report || shownOutcome(d.report) === 'verified';
-    return { ok, text: `Paid ${amount}. ${ok ? 'Approval and payment verified.' : 'Verification incomplete: see details.'}${sim}`, link: simulated() ? null : d.explorer };
+    return { ok, text: `Paid ${amount}${sim}. ${ok ? 'Approval and payment verified.' : 'Verification incomplete: see details.'}`, link: simulated() ? null : d.explorer };
   }
-  if (S.steps.get(8)?.state === 'refused') return { ok: false, text: 'Refused: the payment did not match your approval. Nothing was paid.' };
-  if (S.scenario === 'decline') return { ok: false, text: 'You declined. Nothing was paid.' };
-  if (S.scenario === 'over-limit') return { ok: false, text: 'Your spending rule said no. Nothing was paid.' };
-  return { ok: false, text: `Ended: ${(d.reason || 'nothing was paid').replace(/\.?$/, '.')} Nothing was paid.` };
+  const st = (n) => S.steps.get(n)?.state;
+  // Settlement failed or unconfirmed: a transfer may still land, so say only what the server said.
+  if (st(8) === 'failed' || st(9) === 'failed') return { ok: false, text: `Stopped: ${(d.reason || 'the payment failed').replace(/\.?$/, '.')}` };
+  if (st(8) === 'refused') return { ok: false, text: 'Refused: the payment did not match your approval. Nothing was paid.' };
+  if (st(5) === 'refused') {
+    return { ok: false, text: S.scenario === 'over-limit' ? 'Your spending rule said no. Nothing was paid.'
+      : S.scenario === 'policy' ? 'Your spending rule did not approve. Nothing was paid.' : 'You declined. Nothing was paid.' };
+  }
+  const reason = (d.reason || 'nothing was paid').replace(/\.?$/, '.');
+  return { ok: false, text: /nothing was paid/i.test(reason) ? `Ended: ${reason}` : `Ended: ${reason} Nothing was paid.` };
 }
 
 function renderResult() {
@@ -664,6 +676,7 @@ function syncControls() {
   $('sc-hint').textContent = SCENARIO_HINT[controls().scenario] || '';
   if (!S.running) for (const n of S.planned.keys()) renderRow(n);
   $('run').disabled = S.running;
+  renderBeats();
   // Offered live options only; when today's cap is used up, none.
   const offered = { live: facs.includes('self'), 'live-hosted': facs.includes('hosted') };
   // Where anyone may pay through x402.org, that is the only mode shown.
@@ -703,7 +716,7 @@ async function run(mode, fac, preset, passcode, scenario) {
     const body = await res.json().catch(() => ({}));
     if (res.status !== 201) throw new Error(body.error || `server answered ${res.status}`);
     S.runId = body.id;
-    sessionStorage.setItem('run', JSON.stringify({ id: body.id, mode, fac }));
+    sessionStorage.setItem('run', JSON.stringify({ id: body.id, mode, fac, scenario }));
     listen(body.id);
   } catch (err) {
     stop(err.message);
@@ -833,14 +846,18 @@ async function replay(id) {
   // The controls show the replayed run, so Run repeats it.
   const f = $('controls');
   const sc = document.querySelector(`#scenario input[value="${h.scenario}"]`);
-  if (sc) sc.checked = true;
+  for (const r of document.querySelectorAll('#scenario input')) r.checked = r === sc;
   const pk = Object.entries(PRESETS).find(([, p]) => p.token_alg === h.token_alg && p.request_alg === h.request_alg)?.[0];
   if (pk) f.preset.value = pk;
   for (const e of h.events) {
     const data = JSON.stringify(e.data);
     if (e.name === 'step') applyStep(data);
     else if (e.name === 'done') applyDone(data);
-    else if (e.name === 'error') { S.error = e.data.message || 'the run failed'; finishRun(); }
+    else if (e.name === 'error') {
+      S.error = e.data.message || 'the run failed';
+      S.errorLink = typeof e.data.explorer === 'string' && e.data.explorer.startsWith(BASESCAN) ? e.data.explorer : null;
+      finishRun();
+    }
   }
   if (!S.done && !S.error) finishRun();
   syncControls();
@@ -961,7 +978,6 @@ async function boot() {
   setupTermTip();
   $('controls').addEventListener('submit', start);
   $('controls').addEventListener('change', syncControls);
-  $('scenario').addEventListener('change', syncControls);
   $('about-open').addEventListener('click', () => $('about').showModal());
   try {
     const res = await fetch(`${API}/api/config`);
@@ -982,6 +998,9 @@ async function boot() {
   try { saved = JSON.parse(sessionStorage.getItem('run') || 'null'); } catch { /* ignore */ }
   if (saved?.id) {
     S.runId = saved.id; S.mode = saved.mode || 'simulated'; S.fac = saved.fac || null; S.running = true;
+    S.scenario = saved.scenario || 'approve';
+    const sc = document.querySelector(`#scenario input[value="${S.scenario}"]`);
+    if (sc) sc.checked = true;
     syncControls(); renderAll();
     listen(saved.id);
   }
