@@ -47,8 +47,47 @@ The first run (estimates) also had a 16.8 KB response carrying `AAuth-Requiremen
 - **"ML-DSA-87 everywhere" (18.9 KB request) fails on nginx (400), HAProxy (431) and the Node http server (431).** It passes Caddy only through Go's undocumented 4 KiB read slack.
 - **All measured responses (largest 9.3 KB, ML-DSA-87) pass every target except nginx,** including a default Node 24 client.
 - **Envoy and Traefik passed everything with large headroom**: Envoy 60 KiB for requests and 80 KiB for HTTP/1 responses, Traefik about 1 MiB.
-- **Mitigations not tested here:** raising nginx `proxy_buffer_size` / `large_client_header_buffers`; a discovery scheme (`jwks_uri`) instead of inline keys, which draft-hardt-httpbis-signature-key ("Post-Quantum Key and Signature Sizes") recommends for large keys, but AAuth agents present the jwt scheme, so the agent token, its `cnf.jwk` and the ML-DSA signature stay in headers; the draft's `cached` scheme (strawman) would avoid resending the token.
+- **Raising nginx `proxy_buffer_size` fixes the response side:** tested below in [nginx response-buffer fix](#nginx-response-buffer-fix). Mitigations not tested here: raising `large_client_header_buffers` for requests; a discovery scheme (`jwks_uri`) instead of inline keys, which draft-hardt-httpbis-signature-key ("Post-Quantum Key and Signature Sizes") recommends for large keys, but AAuth agents present the jwt scheme, so the agent token, its `cnf.jwk` and the ML-DSA signature stay in headers; the draft's `cached` scheme (strawman) would avoid resending the token.
 - **Where docs and observation differ:** HAProxy answers request overflow with 431 (docs: 400). Envoy answers response overflow with 502 (docs: 503). Caddy accepts about 4 KiB above its documented 16 KiB.
+
+## nginx response-buffer fix
+
+Re-run: `GOTOOLCHAIN=go1.27.0 tools/proxytest/run-nginx-buffers.sh` (same requirements as `run.sh`; stops its containers at the end). Run on 2026-12-09 on the same setup as above (colima, Docker 29.5.2, Linux aarch64, page size 4096), nginx 1.30.8 and 1.31.10. Configs: `tools/proxytest/conf/nginx-buffers/`. Each changes only `proxy_buffer_size` and, where noted, `proxy_busy_buffers_size`; `nginx.conf` stays the image default. Backend, client and scenarios are the ones above.
+
+**Does nginx start?** (`nginx -t`, both versions):
+
+| Config | Result |
+|---|---|
+| default | starts |
+| `proxy_buffer_size 8k` | starts |
+| `proxy_buffer_size 8k; proxy_busy_buffers_size 16k` | starts |
+| `proxy_buffer_size 16k` | **refuses to start**: `"proxy_busy_buffers_size" must be less than the size of all "proxy_buffers" minus one buffer` |
+| `proxy_buffer_size 16k; proxy_busy_buffers_size 24k` | starts |
+
+`proxy_busy_buffers_size` defaults to twice the larger of `proxy_buffer_size` and one `proxy_buffers` buffer. With the default `proxy_buffers 8 4k` (32 KiB in total), `16k` raises it to 32 KiB, which exceeds the 28 KiB allowed, so nginx exits. Setting `proxy_busy_buffers_size` explicitly avoids this.
+
+**Response scenarios** (requests are unchanged by these settings):
+
+| Config | 8. ML-DSA-44 402 (4.8 KB) | 5. ML-DSA-65 402 (6.0 KB) | 6. ML-DSA-65 200 (7.0 KB) | 7. ML-DSA-87 200 (9.3 KB) |
+|---|---|---|---|---|
+| default | 502 | 502 | 502 | 502 |
+| `proxy_buffer_size 8k` | PASS | PASS | PASS | 502 |
+| `8k` + `proxy_busy_buffers_size 16k` | PASS | PASS | PASS | 502 |
+| `16k` + `proxy_busy_buffers_size 24k` | PASS | PASS | PASS | PASS |
+
+**Largest response that passes:**
+
+| Config | One header value | All headers (1 KB each) |
+|---|---|---|
+| default | 3967 B | 3033 B |
+| `proxy_buffer_size 8k` | 8063 B | 7077 B |
+| `16k` + `proxy_busy_buffers_size 24k` | 16255 B | 16182 B |
+
+Both nginx versions gave identical results.
+
+- **`proxy_buffer_size 8k` is enough for ML-DSA-44 and ML-DSA-65 responses.** That includes the AAuth resource token in `AAuth-Requirement` (5,324 B at ML-DSA-65, `docs/BENCHMARKS.md`).
+- **ML-DSA-87 responses need `16k`, and `16k` needs `proxy_busy_buffers_size` set too.** Setting `proxy_buffer_size 16k` alone, the obvious change, stops nginx from starting.
+- **Not tested:** hosts with 8 KiB pages, where the default may already be 8k; `proxy_buffers` changes; HTTP/2 to the upstream (`grpc_pass`); response signatures as such. The probes use generic header values, so a signed response of the same size should behave the same.
 
 ## Not tested
 

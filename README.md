@@ -127,7 +127,7 @@ Signing and verifying are fast (about 0.4 ms and 0.1 ms). Size is the cost (`doc
 | Headers of the paid request | 2.2 KB | 6.6 KB | 14.3 KB |
 | Largest header (`Signature-Key`) | 1.0 KB | 5.3 KB | 8.7 KB |
 
-With default settings, nginx rejects every ML-DSA level (8 KiB per request header line, 4 KiB of response headers). HAProxy and Node fail at ML-DSA-87. Caddy, Envoy and Traefik pass every size measured (`docs/PROXY-HEADERS.md`).
+With default settings, nginx rejects every ML-DSA level (8 KiB per request header line, 4 KiB of response headers). HAProxy and Node fail at ML-DSA-87. Caddy, Envoy and Traefik pass every size measured (`docs/PROXY-HEADERS.md`). On the response side, `proxy_buffer_size 8k` fixes nginx for ML-DSA-44 and ML-DSA-65. ML-DSA-87 needs `16k` plus `proxy_busy_buffers_size 24k`, because `16k` alone stops nginx from starting (`docs/PROXY-HEADERS.md`, nginx response-buffer fix).
 
 The fork needed no protocol change: an `AKP` key type with RFC 9964 thumbprints, ML-DSA JWS, ML-DSA RFC 9421 signatures (httpsign ≥ v0.6.5), jwx v4 and Go 1.27. It passes aauth-go's own tests, matches the RFC 9964 test vector, and cross-checks both ways against a JavaScript ML-DSA implementation (`tools/crosscheck`). Interop with `packages-js` is not tested. `third_party/aauth-go/PATCHES.md` lists every change.
 
