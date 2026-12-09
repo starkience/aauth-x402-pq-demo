@@ -26,9 +26,15 @@ func TestPageServed(t *testing.T) {
 	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("GET /: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
-	for _, id := range []string{`id="run"`, `id="steps"`, `id="lanes"`, `id="detail"`, `value="live-hosted"`} {
+	for _, id := range []string{`id="run"`, `id="beats"`, `id="result"`, `id="detail"`, `id="pq"`, `value="live-hosted"`} {
 		if !strings.Contains(body, id) {
 			t.Errorf("page lacks %s", id)
+		}
+	}
+	// The newcomer page: no lane diagram, three scenarios only.
+	for _, gone := range []string{`id="lanes"`, `value="policy"`, `value="over-limit"`} {
+		if strings.Contains(body, gone) {
+			t.Errorf("page still has %s", gone)
 		}
 	}
 	all := body
@@ -64,6 +70,24 @@ func TestConfigListsSteps(t *testing.T) {
 	for i, s := range cfg.Steps {
 		if s.N != i+1 || s.Title == "" || s.From == "" || s.To == "" || s.Tag == "" {
 			t.Errorf("step %d incomplete: %+v", i+1, s)
+		}
+	}
+}
+
+// The page copy follows the no-ai-slop rules and names no working group.
+func TestPageCopy(t *testing.T) {
+	srv := newTestServer(t, Options{})
+	_, body := get(t, srv.URL+"/")
+	if strings.ContainsRune(body, '—') {
+		t.Error("page copy has an em dash")
+	}
+	banned := regexp.MustCompile(`(?i)\b(delve|foster|leverage|utilize|facilitate|empower|streamline|robust|cutting-edge|game changer|tapestry|realm|beacon|multifaceted|meticulous|intricate|paramount|transformative|elevate|embark|supercharge|harness|ever-evolving)\b`)
+	if m := banned.FindAllString(body, -1); len(m) > 0 {
+		t.Errorf("banned words in page: %v", m)
+	}
+	for _, s := range []string{"Identity WG", "RFP"} {
+		if strings.Contains(body, s) {
+			t.Errorf("page names %q", s)
 		}
 	}
 }

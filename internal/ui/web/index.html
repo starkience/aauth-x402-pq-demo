@@ -3,80 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AAuth × x402, post-quantum: a purchase, step by step</title>
+<title>AAuth × x402: an Agent buys, you approve, it pays</title>
 <meta name="api-base" content="">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="intro">
-      <h1>An agent pays with x402 after you approve the exact offer.</h1>
-      <p class="sub"><b class="k aauth">AAuth</b> tells the Seller which Principal the agent acts for, and that the Principal approved. <b class="k x402">x402</b> moves the money.</p>
+  <header class="intro">
+    <p class="eyebrow">AAuth × x402 · a live demo on Base Sepolia</p>
+    <h1>An AI <span class="term" tabindex="0" data-tip="A running piece of software that acts for a person. Here it buys one item.">Agent</span> buys an item. You approve the exact price. Then it pays.</h1>
+    <dl class="defs">
+      <dt><b class="k x402">x402</b></dt>
+      <dd>moves the money. The <span class="term" tabindex="0" data-tip="The party offering the item for payment. It answers 402 and delivers the item.">Seller</span> answers <code>402 Payment Required</code> with a price, and the Agent pays it over HTTP.</dd>
+      <dt><b class="k aauth">AAuth</b></dt>
+      <dd>says who is asking. The Agent signs every request with its own key, and your <span class="term" tabindex="0" data-tip="Your server in AAuth. It vouches that the Agent acts for you and asks you to approve.">person server</span> gives a signed approval.</dd>
+    </dl>
+  </header>
+
+  <form class="controls" id="controls" autocomplete="off">
+    <fieldset class="seg" id="scenario">
+      <legend class="label">Pick a scenario. You play the person.</legend>
+      <label><input type="radio" name="scenario" value="approve" checked> You approve</label>
+      <label><input type="radio" name="scenario" value="decline"> You decline</label>
+      <label><input type="radio" name="scenario" value="cheat"> Payment doesn’t match</label>
+    </fieldset>
+    <p class="sc-hint" id="sc-hint" aria-live="polite"></p>
+    <div class="actions">
+      <button type="submit" id="run" class="primary">Run purchase</button>
+      <button type="button" id="about-open" class="link">About</button>
+      <a class="gh" href="https://github.com/starkience/aauth-x402-pq-demo" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
     </div>
-    <form class="controls" id="controls" autocomplete="off">
-      <fieldset class="seg" id="mode">
-        <legend class="label">Mode</legend>
+    <div class="run-options" id="run-options">
+      <fieldset class="seg small" id="mode">
+        <legend class="label">Run on</legend>
         <label><input type="radio" name="mode" value="simulated" checked> Simulated</label>
         <label title="Live on Base Sepolia, settled by the public x402.org facilitator (Coinbase), unchanged"><input type="radio" name="mode" value="live-hosted"> Live: x402.org</label>
       </fieldset>
-      <fieldset class="seg" id="preset">
-        <legend class="label">Signatures</legend>
-        <label><input type="radio" name="preset" value="classical" aria-describedby="tip-classical"> Ed25519<span class="tip" id="tip-classical" role="tooltip">Every AAuth signature uses Ed25519, as in today’s published AAuth draft. None of them is post-quantum. The paid request carries 2.2 KB of headers.<em>The payment is secp256k1 in every option.</em></span></label>
-        <label><input type="radio" name="preset" value="tokens" aria-describedby="tip-tokens"> ML-DSA-65 tokens<span class="tip" id="tip-tokens" role="tooltip">The agent token, resource token, auth token and receipt are signed with ML-DSA-65. The agent still signs its requests with Ed25519. PR #23 is close to this, with RS256 for the agent key. The paid request carries 6.6 KB of headers.<em>The payment is secp256k1 in every option.</em></span></label>
-        <label><input type="radio" name="preset" value="everywhere" checked aria-describedby="tip-everywhere"> ML-DSA-65 everywhere<span class="tip" id="tip-everywhere" role="tooltip">Every AAuth signature uses ML-DSA-65, including the agent’s request signature. PR #23 allows this for agent keys. The paid request carries 14.3 KB of headers. Its Signature-Key header alone is 8.7 KB, above the 8 KB header limit nginx and Apache use by default.<em>The payment is secp256k1 in every option.</em></span></label>
-      </fieldset>
-      <div class="actions">
-        <label class="passcode" id="passcode-field" hidden>
-          <span class="label">Passcode</span>
-          <input type="password" id="passcode" name="passcode" size="10">
-        </label>
-        <button type="submit" id="run" class="primary">Run purchase</button>
-        <button type="button" id="about-open" class="link">About</button>
-        <a class="gh" href="https://github.com/starkience/aauth-x402-pq-demo" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
-      </div>
+      <label class="passcode" id="passcode-field" hidden>
+        <span class="label">Passcode</span>
+        <input type="password" id="passcode" name="passcode" size="10">
+      </label>
       <p class="hint" id="mode-hint" aria-live="polite"></p>
-    </form>
-  </header>
+    </div>
+  </form>
 
-  <section class="scenarios" aria-label="Scenario">
-    <fieldset class="seg" id="scenario" form="controls">
-      <legend class="label">Scenario</legend>
-      <label><input type="radio" name="scenario" value="approve" form="controls" checked> You approve</label>
-      <label><input type="radio" name="scenario" value="policy" form="controls"> Spending rule approves</label>
-      <label><input type="radio" name="scenario" value="over-limit" form="controls"> Over spending limit</label>
-      <label><input type="radio" name="scenario" value="decline" form="controls"> You decline</label>
-      <label><input type="radio" name="scenario" value="cheat" form="controls"> Payment doesn&rsquo;t match approval</label>
-    </fieldset>
-    <p class="sc-hint" id="sc-hint" aria-live="polite"></p>
-  </section>
-
-  <main class="main">
-    <section class="seq-wrap" aria-label="The purchase, step by step">
-      <div class="seq-top">
-        <p class="now" id="now" aria-live="polite">Ready.</p>
-        <p class="keys" aria-hidden="true"><span class="key aauth">AAuth</span><span class="key x402">x402</span><span class="key both">both</span></p>
-      </div>
-      <div class="lanes" id="lanes" aria-hidden="true">
-        <span data-lane="0">Agent</span>
-        <span data-lane="1">Seller</span>
-        <span data-lane="2">Your person server</span>
-        <span data-lane="3" id="lane-fac">Facilitator: x402.org</span>
-      </div>
-      <ol class="seq" id="steps"></ol>
-      <div class="runsum" id="runsum"></div>
-    </section>
-    <section class="detail" id="detail" aria-live="polite" tabindex="-1"></section>
+  <main class="story">
+    <p class="now" id="now" aria-live="polite">Ready.</p>
+    <ol class="beats" id="beats" aria-label="The purchase in four steps"></ol>
+    <div class="result-line" id="result" aria-live="polite"></div>
+    <section class="detail" id="detail" aria-live="polite" tabindex="-1" hidden></section>
   </main>
-
-  <section class="txlog" id="txlog" aria-labelledby="txlog-title" hidden>
-    <h2 id="txlog-title">Latest live transactions</h2>
-    <table class="txtable">
-      <thead><tr><th>When (UTC)</th><th>Scenario</th><th>Signatures</th><th>Result</th><th>Pay and settle</th><th>Transaction</th></tr></thead>
-      <tbody id="txbody"></tbody>
-    </table>
-  </section>
 
   <section class="knows" aria-labelledby="knows-title">
     <h2 id="knows-title">What the Seller can verify</h2>
@@ -86,13 +63,15 @@
     </table>
   </section>
 
-  <section class="pqsec" aria-labelledby="pq-title">
-    <div class="pq-head">
-      <div>
-        <h2 id="pq-title">Post-quantum</h2>
-        <p class="pq-status"><b>Subject to change.</b> The AAuth Working Group has not decided its algorithms yet. The published draft uses Ed25519. The current proposal, <a href="https://github.com/openid/aauth-protocol/pull/23" target="_blank" rel="noopener">PR #23</a> (open), uses ML-DSA-65 for every server key and RS256 for agent keys. aauth-go has no ML-DSA, so we added it in <a href="https://github.com/starkience/aauth-x402-pq-demo#post-quantum" target="_blank" rel="noopener">our own fork</a>, not upstream. Status as of 8 Dec 2026.</p>
-      </div>
-    </div>
+  <details class="pqsec" id="pq">
+    <summary><h2>Post-quantum signatures</h2><span class="note">Every AAuth signature here can use ML-DSA. Headers grow; the payment stays classical.</span></summary>
+    <p class="pq-status"><b>Subject to change.</b> The AAuth Working Group has not decided its algorithms yet. The published draft uses Ed25519. The current proposal, <a href="https://github.com/openid/aauth-protocol/pull/23" target="_blank" rel="noopener">PR #23</a> (open), uses ML-DSA-65 for every server key and RS256 for agent keys. aauth-go has no ML-DSA, so we added it in <a href="https://github.com/starkience/aauth-x402-pq-demo#post-quantum" target="_blank" rel="noopener">our own fork</a>, not upstream. Status as of 8 Dec 2026.</p>
+    <fieldset class="seg" id="preset">
+      <legend class="label">Signatures for the next run</legend>
+      <label><input type="radio" name="preset" form="controls" value="classical" aria-describedby="tip-classical"> Ed25519<span class="tip" id="tip-classical" role="tooltip">Every AAuth signature uses Ed25519, as in today’s published AAuth draft. None of them is post-quantum. The paid request carries 2.2 KB of headers.<em>The payment is secp256k1 in every option.</em></span></label>
+        <label><input type="radio" name="preset" form="controls" value="tokens" aria-describedby="tip-tokens"> ML-DSA-65 tokens<span class="tip" id="tip-tokens" role="tooltip">The agent token, resource token, auth token and receipt are signed with ML-DSA-65. The agent still signs its requests with Ed25519. PR #23 is close to this, with RS256 for the agent key. The paid request carries 6.6 KB of headers.<em>The payment is secp256k1 in every option.</em></span></label>
+        <label><input type="radio" name="preset" form="controls" value="everywhere" checked aria-describedby="tip-everywhere"> ML-DSA-65 everywhere<span class="tip" id="tip-everywhere" role="tooltip">Every AAuth signature uses ML-DSA-65, including the agent’s request signature. PR #23 allows this for agent keys. The paid request carries 14.3 KB of headers. Its Signature-Key header alone is 8.7 KB, above the 8 KB header limit nginx and Apache use by default.<em>The payment is secp256k1 in every option.</em></span></label>
+    </fieldset>
     <div class="sizes-head" aria-hidden="true">
       <span>Step</span>
       <span class="scale-head">
@@ -108,14 +87,16 @@
       <span><i class="bar-swatch res"></i>response</span>
       <span><i class="bar-swatch prev"></i>previous run</span>
     </p>
-  </section>
+  </details>
 
-  <footer class="foot">
-    <span id="foot-mode"></span>
-    <span id="exports"></span>
-  </footer>
+  <details class="txlog" id="txlog" hidden>
+    <summary><h2>Latest live transactions</h2></summary>
+    <table class="txtable">
+      <thead><tr><th>When (UTC)</th><th>Scenario</th><th>Signatures</th><th>Result</th><th>Pay and settle</th><th>Transaction</th></tr></thead>
+      <tbody id="txbody"></tbody>
+    </table>
+  </details>
 </div>
-
 <dialog id="about" aria-labelledby="about-title">
   <form method="dialog" class="about">
     <p class="eyebrow">About this demo</p>
@@ -123,7 +104,7 @@
     <h3 class="label">The spec</h3>
     <p>AAuth is a draft, still being written by the OpenID Foundation’s AAuth Working Group. The official text is at <a href="https://github.com/openid/aauth-protocol" target="_blank" rel="noopener">openid/aauth-protocol</a>. The working group’s home is <a href="https://github.com/openid/aauth" target="_blank" rel="noopener">openid/aauth</a>.</p>
     <h3 class="label">Setup</h3>
-    <p>The agent provider, person server and seller run in one process, with fresh keys for each run. The agent provider and the person server share one server, and ids are local (<code>@127.0.0.1</code>). x402.org, run by Coinbase, settles 0.001 test USDC on Base Sepolia with no change to x402. After each run, a checker verifies the evidence against the keys recorded in it and fetches the transaction receipt from the chain again.</p>
+    <p>The agent provider, person server and Seller run in one process, with fresh keys for each run. x402.org, run by Coinbase, settles 0.001 test USDC on Base Sepolia with no change to x402. After each run, a checker verifies the evidence and reads the transfer from the chain again.</p>
     <h3 class="label">Post-quantum</h3>
     <p>ML-DSA-65 (RFC 9964): agent, person, resource and auth tokens, request signatures, receipt. Classical: the payment (secp256k1), the facilitator's transaction, the chain.</p>
     <h3 class="label">Ours, not in a spec</h3>
@@ -131,7 +112,7 @@
       <li>The payment nonce is SHA-256 of a label, the auth token's hash and the offer hash, so each approval can pay once. This construction is ours.</li>
       <li>The purchase terms ride in the AAuth <code>scope</code>. AAuth R3 would use a hash-pinned document.</li>
       <li>The receipt names its key by the AAuth key id, not a DID.</li>
-      <li>aauth-go is a community implementation, not the official spec. ML-DSA in it is our patch, in our own fork, not upstream.</li>
+      <li>aauth-go is an implementation in the AAuth project’s aauth-dev organisation, not the spec itself. ML-DSA in it is our patch, in our own fork, not upstream.</li>
       <li>The rule in the scenarios (up to 0.01 USDC at this seller) is written into this demo's person server.</li>
     </ul>
     <h3 class="label">Header-size guides</h3>
@@ -139,7 +120,6 @@
     <p class="close"><button value="close" class="primary">Close</button></p>
   </form>
 </dialog>
-
 <script src="/static/app.js"></script>
 </body>
 </html>
