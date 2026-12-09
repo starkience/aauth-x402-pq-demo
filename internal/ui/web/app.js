@@ -413,7 +413,8 @@ const KNOWS_GENERAL = [
 
 function renderKnows() {
   const f = knowsFacts();
-  if (!f.payer || !f.agent || !f.jti) {
+  // Per-run values only once a run has paid; otherwise the general answers.
+  if (!S.done?.paid || !f.payer || !f.agent || !f.jti) {
     $('knows-table').tBodies[0].replaceChildren(...KNOWS_GENERAL.map(([q, a, b]) => el('tr', {},
       el('th', { scope: 'row' }, withTerms(q)),
       el('td', { 'data-l': 'x402 alone' }, a.startsWith('unknown') ? [el('span', { class: 'no', text: 'unknown' }), withTerms(a.slice(7))] : a),
@@ -449,7 +450,8 @@ function renderNow() {
   if (S.done) { now.textContent = ''; return; }
   if (S.running && S.current) {
     const s = stepOf(S.current);
-    now.textContent = `${'①②③④'[beatOf(s.n).n - 1]} ${titleOf(s)}`;
+    const b = beatOf(s.n);
+    now.textContent = b ? `${'①②③④'[b.n - 1]} ${titleOf(s)}` : 'Checking the evidence…';
     return;
   }
   now.textContent = S.running ? 'Starting…' : '';
@@ -462,6 +464,7 @@ function select(n, byUser) {
   S.selected = n;
   for (const k of S.planned.keys()) renderRow(k);
   renderDetail();
+  if (byUser) $('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function renderDetail() {
@@ -469,11 +472,9 @@ function renderDetail() {
   d.replaceChildren();
   const b = S.picked && S.selected ? beatOf(S.selected) : null;
   if (!b) { d.hidden = true; return; }
-  // The panel sits inside the beat that holds the picked step.
-  const host = $('beats').querySelector(`.beat[data-beat="${b.n}"] .real`);
-  if (d.parentElement !== host) host.append(d);
-  host.open = true;
+  // Full width under the beats, so the four columns keep their height.
   d.hidden = false;
+  d.append(el('button', { type: 'button', class: 'link close', text: 'Close', onclick: () => { S.picked = false; renderAll(); } }));
   const s = stepOf(S.selected);
   const ours = s.tag === 'our design';
   if (s.n !== 11) d.append(el('p', { class: 'eyebrow' }, `Step ${s.n} · ${partyName(s.from)} → ${partyName(s.to)} · `, STATE_TEXT[s.state] || s.state));
