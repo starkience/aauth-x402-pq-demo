@@ -322,9 +322,6 @@ dialog::backdrop { background: rgba(32, 38, 49, .35); }
 .lanes { min-height: 44px; align-items: start; }
 
 /* Rows take their protocol's colour as they complete. */
-.srow[data-state="done"] { background: color-mix(in srgb, var(--pc) 13%, transparent); }
-.srow[data-proto="both"][data-state="done"] { background: linear-gradient(90deg, color-mix(in srgb, var(--aauth) 13%, transparent), color-mix(in srgb, var(--x402) 13%, transparent)); }
-.srow[data-state="pending"] { background: color-mix(in srgb, var(--pc) 4%, transparent); }
 .srow[data-state="refused"], .srow[data-state="failed"] { background: color-mix(in srgb, var(--pending) 10%, transparent); }
 .srow[aria-current="true"] { box-shadow: inset 3px 0 0 var(--ink); }
 .srow[aria-current="true"]:not([data-state="done"]):not([data-state="refused"]):not([data-state="failed"]):not([data-state="waiting"]) { background: var(--hover); }
@@ -470,3 +467,30 @@ details.pqsec #preset { margin: 10px 0 14px; }
 .seq-wrap .result-line { margin-top: 14px; }
 .detail .real { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
 .detail .real > summary, .more > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+
+/* Page layout: intro and controls side by side on wide screens, then the
+   diagram with its detail panel, all on one width. */
+.intro { max-width: none; border-bottom: 0; padding-bottom: 0; }
+h1 { text-wrap: balance; max-width: 26ch; }
+.controls { background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; gap: 10px; }
+.controls .sc-hint { min-height: 3em; }
+@media (min-width: 1100px) {
+  .app { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); column-gap: 40px; align-items: start; }
+  .app > * { grid-column: 1 / -1; }
+  .app > .intro { grid-column: 1; }
+  .app > .controls { grid-column: 2; margin-top: 22px; }
+}
+.main { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; }
+
+/* Diagram: lane lines run through, colour stays on the arrows. */
+.seq-top { margin-bottom: 4px; }
+.lanes { border-bottom: 1px solid var(--line); }
+.phase { border-top: 1px solid var(--line); margin-top: 6px; padding: 12px 0 6px; }
+.seq li:first-child.phase { border-top: 0; margin-top: 0; }
+.srow[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.srow[data-state="refused"], .srow[data-state="failed"] { background: color-mix(in srgb, var(--pending) 8%, transparent); }
+
+/* The detail panel follows the reader down the diagram. */
+@media (min-width: 1024px) {
+  .detail { position: sticky; top: 12px; contain: none; align-self: start; max-height: calc(100vh - 24px); overflow: auto; }
+}
