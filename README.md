@@ -104,11 +104,11 @@ Before x402 settles, the seller checks that the approval comes from a person ser
 
 ## Scenarios
 
-The page runs five purchases, each with the step where it stops:
+The server runs five purchases. The page offers three of them (You approve, You decline, Payment doesn't match); the two spending-rule scenarios run through the API (`"scenario": "policy"` or `"over-limit"` on `POST /api/run`), and their runs still replay from the page's history.
 
 | Scenario | What happens |
 |---|---|
-| You approve | The run waits at step 5 for your click, then pays. |
+| You approve | The run waits at step 5 (beat ③ on the page) for your click, then pays. |
 | Spending rule approves | The person server approves on its own: the rule allows up to 0.01 USDC at this seller. |
 | Over spending limit | The rule allows 0.0005 USDC, the item costs 0.001. No auth token, no payment. |
 | You decline | No auth token, no payment. |
