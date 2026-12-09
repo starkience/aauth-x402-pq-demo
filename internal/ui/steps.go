@@ -167,7 +167,7 @@ func (t *Tracker) Feed(e demo.Event) []Step {
 			return []Step{s}
 		}
 		s := newStep(5, "waiting")
-		s.Explain = "Waiting for the person: approve or decline the exact terms below."
+		s.Explain = "Waiting for the person: approve or decline the exact terms above."
 		s.Purchase = e.Purchase
 		return []Step{s}
 	case "payment":

@@ -162,3 +162,7 @@ Reuse `PHASES` (steps 1-3, 4, 5-6, 7-10) with new titles and one plain sentence 
 - Checker (step 11) folds into the result line.
 - Default signature choice unchanged (ML-DSA-65 everywhere) until PR #23 settles.
 - Live transactions table becomes a collapsed section.
+
+## Revision (2026-12-09, after first review)
+
+Victor preferred the original lane diagram (Agent · Seller · person server · Facilitator, one arrow per message) over the four beat cards. The diagram is back with all ten arrows and the side detail panel. It is simplified rather than replaced: plain arrow labels, the four phases carry a title, a protocol tag and one plain sentence, durations and "ours" tags moved into the detail panel, and the technical content of a step sits behind "Show the real messages". Intro, three scenarios, result line, seller table, collapsed post-quantum and transactions, and glossed terms are kept.

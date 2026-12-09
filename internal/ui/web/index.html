@@ -48,11 +48,22 @@
     </div>
   </form>
 
-  <main class="story">
-    <p class="now" id="now" aria-live="polite">Ready.</p>
-    <ol class="beats" id="beats" aria-label="The purchase in four steps"></ol>
-    <section class="detail" id="detail" aria-live="polite" tabindex="-1" hidden></section>
-    <div class="result-line" id="result" aria-live="polite"></div>
+  <main class="main">
+    <section class="seq-wrap" aria-label="The purchase, step by step">
+      <div class="seq-top">
+        <p class="now" id="now" aria-live="polite"></p>
+        <p class="keys" aria-hidden="true"><span class="key aauth">AAuth</span><span class="key x402">x402</span><span class="key both">both</span></p>
+      </div>
+      <div class="lanes" id="lanes" aria-hidden="true">
+        <span data-lane="0">Agent</span>
+        <span data-lane="1">Seller</span>
+        <span data-lane="2">Your person server</span>
+        <span data-lane="3" id="lane-fac">Facilitator</span>
+      </div>
+      <ol class="seq" id="steps"></ol>
+      <div class="result-line" id="result" aria-live="polite" hidden></div>
+    </section>
+    <section class="detail" id="detail" aria-live="polite" tabindex="-1"></section>
   </main>
 
   <section class="knows" aria-labelledby="knows-title">

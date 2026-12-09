@@ -26,13 +26,13 @@ func TestPageServed(t *testing.T) {
 	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("GET /: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
-	for _, id := range []string{`id="run"`, `id="beats"`, `id="result"`, `id="detail"`, `id="pq"`, `value="live-hosted"`} {
+	for _, id := range []string{`id="run"`, `id="steps"`, `id="lanes"`, `id="result"`, `id="detail"`, `id="pq"`, `value="live-hosted"`} {
 		if !strings.Contains(body, id) {
 			t.Errorf("page lacks %s", id)
 		}
 	}
-	// The newcomer page: no lane diagram, three scenarios only.
-	for _, gone := range []string{`id="lanes"`, `value="policy"`, `value="over-limit"`} {
+	// The newcomer page offers three scenarios only.
+	for _, gone := range []string{`id="beats"`, `value="policy"`, `value="over-limit"`} {
 		if strings.Contains(body, gone) {
 			t.Errorf("page still has %s", gone)
 		}

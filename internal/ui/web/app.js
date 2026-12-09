@@ -37,7 +37,7 @@ const BEATS = [
   { n: 1, title: 'The Agent asks', tag: 'AAuth', cls: 'aauth', steps: [1, 2, 3] },
   { n: 2, title: '402: pay, and who are you?', tag: 'x402 + AAuth', cls: 'both', steps: [4] },
   { n: 3, title: 'You approve', tag: 'AAuth', cls: 'aauth', steps: [5, 6] },
-  { n: 4, title: 'Pay and deliver', tag: 'x402, tied to ③', cls: 'x402', steps: [7, 8, 9, 10] },
+  { n: 4, title: 'Pay and deliver', tag: 'x402, tied to 3', cls: 'x402', steps: [7, 8, 9, 10] },
 ];
 const beatOf = (n) => BEATS.find((b) => b.steps.includes(n));
 const BEAT_TITLE = {
@@ -45,21 +45,21 @@ const BEAT_TITLE = {
   policy: { 3: 'Your spending rule approves' },
   'over-limit': { 3: 'Your spending rule says no' },
 };
-// One plain paragraph per beat, by scenario. Glossed terms are wrapped by withTerms.
+// One plain sentence per phase of the diagram, by scenario.
 const BEAT_SAY = {
-  1: () => 'The Agent signs its request with its own key, so the Seller knows which Agent is asking. Your person server then vouches, with a person token, that the Agent acts for a person.',
-  2: () => 'The Seller answers 402 Payment Required. In the same response, x402 gives the price and AAuth asks for your approval.',
+  1: () => 'The Agent signs every request with its own key. Your person server vouches that it acts for a person.',
+  2: () => 'One 402 answer: x402 gives the price, and AAuth asks for your approval.',
   3: (sc) => ({
-    decline: 'You say no. Your person server issues no auth token, so the Seller accepts no payment and nothing is paid.',
-    policy: 'Your spending rule (up to 0.01 USDC at this Seller) approves without asking you. Your person server turns that into an auth token, a signed approval of this offer.',
-    'over-limit': 'Your spending rule allows 0.0005 USDC and the item costs 0.001, so your person server says no. Nothing is paid.',
-  }[sc] || 'You see the exact price and who gets paid. Your yes becomes an auth token, a signed approval of this offer, bound to this Agent’s key.'),
+    decline: 'You say no, so no auth token is issued and nothing is paid.',
+    policy: 'Your spending rule (up to 0.01 USDC here) approves for you. It becomes an auth token, a signed approval.',
+    'over-limit': 'Your spending rule allows 0.0005 USDC and the item costs 0.001, so nothing is approved or paid.',
+  }[sc] || 'You see the exact price. Your yes becomes an auth token, a signed approval bound to this Agent.'),
   4: (sc) => sc === 'cheat'
-    ? 'The Agent sends a payment that does not match your approval. The Seller compares the two and refuses it before settlement, so nothing is paid.'
-    : 'The Agent’s Wallet signs an x402 payment whose nonce comes from your auth token, so one approval pays once. A Facilitator settles 0.001 test USDC on Base Sepolia, and the Seller delivers the item with a signed receipt.',
+    ? 'The payment does not match your approval, so the Seller refuses it before settlement.'
+    : 'The payment’s nonce comes from your auth token, so one approval pays once. A Facilitator settles it on chain.',
 };
 const BEAT_SAY_SIM = {
-  4: 'The Agent’s Wallet signs an x402 payment whose nonce comes from your auth token, so one approval pays once. In Simulated mode a stub Facilitator makes up the settlement, and the Seller delivers the item with a signed receipt.',
+  4: 'The payment’s nonce comes from your auth token, so one approval pays once. A stub Facilitator makes up the settlement.',
 };
 // Short definitions of the groups' terms, shown on hover or focus.
 const GLOSS = {
@@ -85,27 +85,27 @@ const SCENARIO_LABEL = {
   policy: { 5: 'Your spending rule approves' },
   'over-limit': { 5: 'Your spending rule checks the price' },
   decline: { 5: 'You say no' },
-  cheat: { 7: 'Signs a Payment Authorization that does not match the approval' },
+  cheat: { 7: 'Signs a payment that does not match' },
 };
 const scenarioNow = () => (S.running || S.done || S.error ? S.scenario : null) || controls().scenario;
 const labelOf = (n) => SCENARIO_LABEL[scenarioNow()]?.[n] || FLOW[n].label;
 // One line per scenario, shown under the scenario buttons.
 const SCENARIO_HINT = {
-  approve: 'The run stops at ③ for your answer. Approve, and the Agent pays 0.001 test USDC.',
-  decline: 'You say no at ③. Without your approval the Seller accepts no payment, so nothing is paid.',
+  approve: 'The run stops at step 5 for your answer. Approve, and the Agent pays 0.001 test USDC.',
+  decline: 'You say no at step 5. Without your approval the Seller accepts no payment, so nothing is paid.',
   cheat: 'You approve, then the Agent sends a payment that does not match. The Seller compares the two and refuses it before settlement.',
 };
 const FLOW = {
-  1: { label: 'Gets its agent token from its provider', proto: 'aauth', self: 0 },
-  2: { label: 'Asks for the Resource. 401: acting for whom?', proto: 'aauth', from: 0, to: 1 },
-  3: { label: 'Person token: the agent acts for a Principal', proto: 'aauth', from: 2, to: 0 },
-  4: { label: '402: payment requirements + AAuth challenge', proto: 'both', from: 1, to: 0 },
-  5: { label: 'You, the Principal, approve the exact offer', proto: 'aauth', self: 2 },
-  6: { label: 'Auth token: the signed approval', proto: 'aauth', from: 2, to: 0 },
-  7: { label: 'Signs the Payment Authorization, tied to the approval', proto: 'x402', self: 0 },
-  8: { label: 'Payment Authorization + approval, one request', proto: 'both', from: 0, to: 1 },
-  9: { label: 'Verifies and settles 0.001 USDC', proto: 'x402', from: 1, to: 3 },
-  10: { label: 'Resource + signed receipt', proto: 'x402', from: 1, to: 0 },
+  1: { label: 'Gets its agent token', proto: 'aauth', self: 0 },
+  2: { label: 'Asks for the item · 401: for whom?', proto: 'aauth', from: 0, to: 1 },
+  3: { label: 'Person token: acts for a person', proto: 'aauth', from: 2, to: 0 },
+  4: { label: '402: the price + "who approves?"', proto: 'both', from: 1, to: 0 },
+  5: { label: 'You approve the exact price', proto: 'aauth', self: 2 },
+  6: { label: 'Auth token: your signed approval', proto: 'aauth', from: 2, to: 0 },
+  7: { label: 'Signs the payment, tied to your approval', proto: 'x402', self: 0 },
+  8: { label: 'Payment + your approval, one request', proto: 'both', from: 0, to: 1 },
+  9: { label: 'Settles 0.001 USDC on chain', proto: 'x402', from: 1, to: 3 },
+  10: { label: 'The item + a signed receipt', proto: 'x402', from: 1, to: 0 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -116,7 +116,7 @@ const S = {
   config: null, planned: new Map(), steps: new Map(), prev: new Map(),
   selected: null, follow: true, runId: null, es: null, running: false,
   done: null, error: null, mode: 'simulated', fac: null, current: null, msgOpen: false,
-  replay: null, history: [], picked: false, moreOpen: false,
+  replay: null, history: [], moreOpen: false, realOpen: false,
 };
 
 // A simulated run never reaches the chain.
@@ -174,75 +174,83 @@ function human(asset, amount) {
 function stepOf(n) { return S.steps.get(n) || S.planned.get(n); }
 
 function buildRows() {
-  $('beats').replaceChildren(...BEATS.map((b) => el('li', { class: 'beat', 'data-beat': b.n },
-    el('div', { class: 'bhead' },
-      el('span', { class: 'bn', text: '①②③④'[b.n - 1] }),
-      el('span', { class: 'btag k ' + b.cls, text: b.tag }),
-      el('span', { class: 'bstate' })),
-    el('h3', { class: 'bt' }),
-    el('p', { class: 'say' }),
-    el('div', { class: 'slot' }),
-    el('details', { class: 'real' },
-      el('summary', { text: 'Show the real messages' }),
-      el('ol', { class: 'srows' }, b.steps.filter((n) => S.planned.has(n)).map((n) =>
-        el('li', {}, el('button', { type: 'button', class: 'srow', 'data-n': n, onclick: () => select(n, true) }))))))));
+  const ol = $('steps');
+  ol.replaceChildren();
+  for (const b of BEATS) {
+    ol.append(el('li', { class: 'phase', 'data-phase': b.n },
+      el('p', { class: 'ph' }, el('span', { class: 'pn', text: String(b.n) }), el('span', { class: 'pt' }), el('span', { class: 'btag k ' + b.cls, text: b.tag })),
+      el('p', { class: 'say' })));
+    for (const n of b.steps) {
+      if (!S.planned.has(n)) continue;
+      ol.append(el('li', {}, el('button', { type: 'button', class: 'srow', 'data-n': n, onclick: () => select(n, true) })));
+    }
+  }
   const sizes = $('sizes');
   sizes.replaceChildren(...[...S.planned.keys()].filter((n) => FLOW[n]).map((n) =>
     el('li', { class: 'size', 'data-n': n })));
+  ol.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const cur = Number(document.activeElement?.dataset?.n);
+    if (!cur) return;
+    const order = [...ol.querySelectorAll('.srow')].map((x) => Number(x.dataset.n));
+    const i = order.indexOf(cur) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (i < 0 || i >= order.length) return;
+    e.preventDefault();
+    select(order[i], true);
+    ol.querySelector(`[data-n="${order[i]}"]`).focus();
+  });
 }
 
-// One step inside a beat's "real messages": who to whom, what, and its state.
+// One row of the diagram: an arrow between two lanes, or a note on one lane.
 function renderRow(n) {
   const s = stepOf(n);
   const f = FLOW[n];
-  const btn = $('beats').querySelector(`[data-n="${n}"]`);
+  const btn = $('steps').querySelector(`[data-n="${n}"]`);
   if (!btn || !s || !f) return;
   btn.dataset.state = s.state;
   btn.dataset.proto = f.proto;
-  btn.setAttribute('aria-current', S.picked && S.selected === n ? 'true' : 'false');
-  const ours = s.tag === 'our design' ? el('b', { class: 'tag ours', title: 'Our design: not in a spec', text: 'ours' }) : null;
-  const who = s.from === s.to ? partyName(s.from) : `${partyName(s.from)} → ${partyName(s.to)}`;
-  btn.replaceChildren(
-    el('span', { class: 'sn', text: String(n) }),
-    el('span', { class: 'who', text: who }),
-    el('span', { class: 'lbl' }, labelOf(n), ours),
-    el('span', { class: 'st', text: (STATE_TEXT[s.state] || s.state) + (s.dur_ms ? ' · ' + ms(s.dur_ms) : '') }));
-  btn.setAttribute('aria-label', `Step ${n}: ${s.title}. ${labelOf(n)}. ${STATE_TEXT[s.state] || s.state}.`);
+  btn.setAttribute('aria-current', S.selected === n ? 'true' : 'false');
+  const lo = f.self !== undefined ? f.self : Math.min(f.from, f.to);
+  const hi = f.self !== undefined ? f.self : Math.max(f.from, f.to);
+  const dir = f.self !== undefined ? 'self' : f.to > f.from ? 'right' : 'left';
+  const stopped = s.state === 'refused' || s.state === 'failed' ? el('b', { class: 'x', text: `✕ ${s.state}` }) : null;
+  btn.replaceChildren(el('span', { class: `mark ${dir}${f.self >= 2 ? ' far' : ''}`, style: `--lo:${lo};--hi:${hi}` },
+    el('span', { class: 'lbl' }, labelOf(n), stopped),
+    dir === 'self' ? el('span', { class: 'dot' }) : el('span', { class: 'line' })));
+  btn.setAttribute('aria-label', `Step ${n}: ${labelOf(n)}. ${STATE_TEXT[s.state] || s.state}.`);
   renderSize(n);
 }
 
-const BEAT_STATE_TEXT = { waiting: '', running: 'in progress', done: 'done', stopped: 'stopped', skipped: 'not reached' };
 function beatState(b) {
   const st = b.steps.map((n) => S.steps.get(n)?.state);
   if (st.some((x) => x === 'refused' || x === 'failed')) return 'stopped';
   if (st.every((x) => x === 'done')) return 'done';
-  if (st.every((x) => !x || x === 'skipped')) return st.some((x) => x === 'skipped') ? 'skipped' : 'waiting';
+  if (st.every((x) => !x || x === 'skipped')) return 'waiting';
   return 'running';
 }
 
-// The four beats: state, title and sentence for this scenario, and the
-// approval box in beat 3 while the run waits for the person.
-function renderBeats() {
+// Phase headers: title, protocol tag and one plain sentence for this scenario.
+function renderPhases() {
   let sc = scenarioNow();
   // A refusal at step 5 reads as a decline, whatever scenario was picked.
   if (S.steps.get(5)?.state === 'refused' && (sc === 'approve' || sc === 'cheat')) sc = 'decline';
-  for (const li of $('beats').querySelectorAll('.beat')) {
-    const b = BEATS[Number(li.dataset.beat) - 1];
-    const state = beatState(b);
-    li.dataset.state = state;
-    const cur = S.running && b.steps.includes(S.current);
-    li.classList.toggle('current', cur);
-    if (cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
-    li.querySelector('.bstate').textContent = BEAT_STATE_TEXT[state];
-    li.querySelector('.bt').textContent = BEAT_TITLE[sc]?.[b.n] || b.title;
+  for (const li of $('steps').querySelectorAll('.phase')) {
+    const b = BEATS[Number(li.dataset.phase) - 1];
+    li.dataset.state = beatState(b);
+    li.querySelector('.pt').textContent = BEAT_TITLE[sc]?.[b.n] || b.title;
     const say = b.n === 4 && simulated() && sc !== 'cheat' ? BEAT_SAY_SIM[4] : BEAT_SAY[b.n](sc);
     li.querySelector('.say').replaceChildren(...withTerms(say));
-    const slot = li.querySelector('.slot');
-    const s5 = S.steps.get(5);
-    const waiting = b.n === 3 && s5?.state === 'waiting' && s5.purchase && !S.replay;
-    if (!waiting) slot.replaceChildren();
-    else if (!slot.querySelector('.approval')) slot.replaceChildren(approvalBox(s5.purchase));
   }
+}
+
+function renderParties() {
+  const s = S.current ? stepOf(S.current) : null;
+  const f = s && FLOW[s.n];
+  for (const sp of $('lanes').querySelectorAll('span')) {
+    const l = Number(sp.dataset.lane);
+    sp.classList.toggle('on', !!f && (l === f.self || l === f.from || l === f.to));
+  }
+  $('lane-fac').textContent = simulated() ? 'Facilitator (stub)' : 'Facilitator: x402.org';
 }
 
 // Headers of one HTTP part, sorted into x402, AAuth and other.
@@ -385,7 +393,8 @@ function bytes(n, s) {
 
 function renderAll() {
   for (const n of S.planned.keys()) renderRow(n);
-  renderBeats();
+  renderPhases();
+  renderParties();
   renderResult();
   renderSizesNote();
   renderNow();
@@ -458,12 +467,11 @@ function renderNow() {
   now.className = 'now';
   const waiting = S.steps.get(5)?.state === 'waiting';
   if (S.error) { now.textContent = ''; return; }
-  if (waiting) { now.classList.add('attention'); now.textContent = 'Your turn. Approve or decline in ③ below.'; return; }
+  if (waiting) { now.classList.add('attention'); now.textContent = 'Your turn. Approve or decline on the right.'; return; }
   if (S.done) { now.textContent = ''; return; }
   if (S.running && S.current) {
     const s = stepOf(S.current);
-    const b = beatOf(s.n);
-    now.textContent = b ? `${'①②③④'[b.n - 1]} ${titleOf(s)}` : 'Checking the evidence…';
+    now.textContent = beatOf(s.n) ? `Step ${s.n}: ${labelOf(s.n)}` : 'Checking the evidence…';
     return;
   }
   now.textContent = S.running ? 'Starting…' : '';
@@ -472,38 +480,39 @@ function renderNow() {
 // ---------- detail panel ----------
 
 function select(n, byUser) {
-  if (byUser) { S.follow = false; S.picked = true; }
+  if (byUser) S.follow = false;
   S.selected = n;
   for (const k of S.planned.keys()) renderRow(k);
   renderDetail();
-  if (byUser) $('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function renderDetail() {
   const d = $('detail');
   d.replaceChildren();
-  const b = S.picked && S.selected ? beatOf(S.selected) : null;
-  if (!b) { d.hidden = true; return; }
-  // Full width under the beats, so the four columns keep their height.
-  d.hidden = false;
-  d.append(el('button', { type: 'button', class: 'link close', text: 'Close', onclick: () => { S.picked = false; renderAll(); } }));
+  if (!S.selected) {
+    d.append(el('div', { class: 'empty' },
+      el('h2', { text: 'Press Run purchase' }),
+      el('p', { text: 'You play the person. The run stops at step 5 for your answer. Click any arrow to see what it does.' })));
+    return;
+  }
   const s = stepOf(S.selected);
   const ours = s.tag === 'our design';
   if (s.n !== 11) d.append(el('p', { class: 'eyebrow' }, `Step ${s.n} · ${partyName(s.from)} → ${partyName(s.to)} · `, STATE_TEXT[s.state] || s.state));
-  d.append(
-    el('h2', {}, titleOf(s), el('b', { class: ours ? 'tag ours' : 'tag std', text: ours ? 'our design' : 'standard' })),
-  );
-  if (s.n !== 11) d.append(el('p', { class: 'lead', text: explainOf(s) }));
-  if (s.n === 9 && S.mode === 'simulated' && s.state !== 'planned') {
-    d.append(el('p', { class: 'note', text: 'Simulated: no USDC moves.' }));
-  }
+  d.append(el('h2', {}, s.n === 11 ? titleOf(s) : (FLOW[s.n] ? labelOf(s.n) : titleOf(s)), el('b', { class: ours ? 'tag ours' : 'tag std', text: ours ? 'our design' : 'standard' })));
+  if (s.n === 5 && s.state === 'waiting' && s.purchase && !S.replay) d.append(approvalBox(s.purchase));
+  if (s.n !== 11) d.append(el('p', { class: 'lead' }, withTerms(explainOf(s))));
+  if (s.n === 9 && S.mode === 'simulated' && s.state !== 'planned') d.append(el('p', { class: 'note', text: 'Simulated: no USDC moves.' }));
   if (s.n === 9 && S.mode === 'live' && S.fac === 'hosted' && s.state !== 'planned') {
     d.append(el('p', { class: 'note', text: 'Settled by x402.org (Coinbase), unchanged: it accepts the approval-derived nonce as is.' }));
   }
   if (s.n === 9 && s.tx) {
-    d.append(el('p', {}, simulated() ? 'Made-up transaction ' : 'Transaction ', el('code', { text: short(s.tx, 20) }), ' ',
-      S.done?.explorer ? el('a', { href: S.done.explorer, target: '_blank', rel: 'noopener', text: 'Basescan' }) : null));
+    const link = S.done?.explorer && S.done.explorer.startsWith('https://sepolia.basescan.org/')
+      ? el('a', { href: S.done.explorer, target: '_blank', rel: 'noopener', text: 'Basescan' }) : null;
+    d.append(el('p', {}, simulated() ? 'Made-up transaction ' : 'Transaction ', el('code', { text: short(s.tx, 20) }), ' ', link));
   }
+  if (s.n === 11) { if (S.done) d.append(resultBlock(S.done)); return; }
+  if (s.state === 'planned') return;
+  // Everything technical sits one click away.
   const facts = [];
   if (s.status) facts.push(['HTTP', s.status]);
   if (s.dur_ms) facts.push(['time', ms(s.dur_ms) + (s.n === 8 ? ', settlement included' : '')]);
@@ -511,13 +520,15 @@ function renderDetail() {
   if (s.res_bytes) facts.push(['response headers', s.res_bytes.toLocaleString() + ' B']);
   const big = Object.entries(s.largest || {}).sort((a, b) => b[1] - a[1])[0];
   if (big) facts.push(['largest', `${big[0]} ${big[1].toLocaleString()} B`]);
-  if (facts.length) d.append(el('ul', { class: 'facts' }, facts.map(([k, v]) => el('li', {}, k + ' ', el('b', { text: String(v) })))));
-  const wb = wireBlock(s);
-  if (wb) d.append(wb);
-  if (s.message) d.append(messageBlock(s));
-  if (s.n === 11 && S.done) d.append(resultBlock(S.done));
-  for (const a of s.artifacts || []) d.append(artifactBlock(a));
-  if (s.n !== 11) d.append(el('p', { class: 'spec' }, 'Source: ', s.spec));
+  const real = el('details', { class: 'real', open: S.realOpen },
+    el('summary', { text: 'Show the real messages' }),
+    facts.length ? el('ul', { class: 'facts' }, facts.map(([k, v]) => el('li', {}, k + ' ', el('b', { text: String(v) })))) : null,
+    wireBlock(s),
+    s.message ? messageBlock(s) : null,
+    (s.artifacts || []).map(artifactBlock),
+    el('p', { class: 'spec' }, 'Source: ', s.spec));
+  real.addEventListener('toggle', () => { S.realOpen = real.open; });
+  d.append(real);
 }
 
 function approvalBox(p) {
@@ -676,7 +687,8 @@ function syncControls() {
   $('sc-hint').textContent = SCENARIO_HINT[controls().scenario] || '';
   if (!S.running) for (const n of S.planned.keys()) renderRow(n);
   $('run').disabled = S.running;
-  renderBeats();
+  renderPhases();
+  renderParties();
   // Offered live options only; when today's cap is used up, none.
   const offered = { live: facs.includes('self'), 'live-hosted': facs.includes('hosted') };
   // Where anyone may pay through x402.org, that is the only mode shown.
@@ -705,7 +717,7 @@ async function run(mode, fac, preset, passcode, scenario) {
   if (S.steps.size) {
     S.prev = new Map([...S.steps].filter(([, s]) => s.req_bytes || s.res_bytes).map(([n, s]) => [n, { req: s.req_bytes || 0, res: s.res_bytes || 0 }]));
   }
-  S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null; S.picked = false;
+  S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null;
   S.running = true; S.mode = mode; S.fac = fac; S.scenario = scenario; S.replay = null;
   syncControls(); renderAll(); renderHistory();
   try {
@@ -729,7 +741,7 @@ function listen(id) {
   es.addEventListener('step', (e) => {
     const s = applyStep(e.data);
     renderAll();
-    if (s.n === 5 && s.state === 'waiting') $('beats').querySelector('.approval .primary')?.focus();
+    if (s.n === 5 && s.state === 'waiting') $('detail').querySelector('.approval .primary')?.focus();
   });
   es.addEventListener('done', (e) => {
     es.close();
@@ -817,7 +829,7 @@ function renderHistory() {
     const link = h.tx && (h.explorer || '').startsWith(BASESCAN)
       ? el('a', { href: h.explorer, target: '_blank', rel: 'noopener', text: mid(h.tx, 8, 6) + ' ↗' }) : el('span', { class: 'muted', text: '-' });
     const open = h.replay
-      ? el('button', { type: 'button', class: 'link', text: when(h.at), onclick: () => { replay(h.id); $('beats').scrollIntoView({ block: 'start' }); } })
+      ? el('button', { type: 'button', class: 'link', text: when(h.at), onclick: () => { replay(h.id); $('steps').scrollIntoView({ block: 'start' }); } })
       : el('span', { text: when(h.at) });
     const tr = el('tr', { class: S.replay?.id === h.id ? 'current' : '' },
       el('td', {}, open),
@@ -841,7 +853,7 @@ async function replay(id) {
     $('now').textContent = 'Could not load that run: ' + err.message;
     return;
   }
-  S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null; S.picked = false;
+  S.steps = new Map(); S.done = null; S.error = null; S.errorLink = null; S.current = null; S.follow = true; S.selected = null;
   S.mode = 'live'; S.fac = h.facilitator; S.scenario = h.scenario; S.replay = h; S.runId = null;
   // The controls show the replayed run, so Run repeats it.
   const f = $('controls');
@@ -884,7 +896,7 @@ function stop(msg) {
 }
 
 async function decide(yes) {
-  for (const b of $('beats').querySelectorAll('.approval button')) b.disabled = true;
+  for (const b of $('detail').querySelectorAll('.approval button')) b.disabled = true;
   try {
     const res = await fetch(`${API}/api/runs/${S.runId}/approval`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve: yes }),
@@ -894,7 +906,7 @@ async function decide(yes) {
     if (s5) S.steps.set(5, { ...s5, state: yes ? 'pending' : 'refused' });
     renderAll();
   } catch (err) {
-    for (const b of $('beats').querySelectorAll('.approval button')) b.disabled = false;
+    for (const b of $('detail').querySelectorAll('.approval button')) b.disabled = false;
     $('now').textContent = 'Could not send the decision: ' + err.message;
   }
 }
